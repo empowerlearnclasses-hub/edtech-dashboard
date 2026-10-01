@@ -91,11 +91,18 @@
           <th>Place</th>
           <th>Job</th>
           <th>Status</th>
+          <th>Notes / Reason</th>
           <th>Sales Team</th>
         </tr>
       </thead>
       <tbody>
-        <% leads.forEach(l => { %>
+        <% leads.forEach(l => {
+             const noteParts = [];
+             if (l.last_chat_notes && l.last_chat_notes.trim()) noteParts.push(l.last_chat_notes.trim());
+             if (l.remarks && l.remarks.trim()) noteParts.push(l.remarks.trim());
+             const fullNote = noteParts.join(' | ');
+             const shortNote = fullNote.length > 40 ? fullNote.slice(0, 40) + '…' : fullNote;
+        %>
         <tr onclick="window.location='/leads/<%= l.id %>'" style="cursor:pointer;">
           <td data-label="Date"><%= l.lead_date %></td>
           <td data-label="Name"><strong><%= l.name %></strong></td>
@@ -107,6 +114,7 @@
             <% if (l.status === 'Joined') { %><span class="badge badge-green"><%= l.status %></span>
             <% } else { %><span class="badge badge-gray"><%= l.status %></span><% } %>
           </td>
+          <td data-label="Notes / Reason" title="<%= fullNote.replace(/"/g, '&quot;') %>"><%= fullNote ? shortNote : '—' %></td>
           <td data-label="Sales Team"><%= l.sales_staff_name || '—' %></td>
         </tr>
         <% }) %>
