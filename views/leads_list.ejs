@@ -67,6 +67,7 @@
 
   <% if (Object.keys(statusCounts).length > 0) { %>
   <div class="stat-grid" style="grid-template-columns: repeat(auto-fit, minmax(140px,1fr)); margin-bottom: 16px;">
+    <div class="stat-card ochre"><div class="label">Total</div><div class="value"><%= leads.length %></div></div>
     <% Object.entries(statusCounts).forEach(([status, count]) => { %>
       <div class="stat-card <%= status === 'Joined' ? 'green' : '' %>"><div class="label"><%= status %></div><div class="value"><%= count %></div></div>
     <% }) %>
