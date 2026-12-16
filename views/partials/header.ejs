@@ -11,19 +11,6 @@
 <div class="navbar">
   <div class="brand"><span class="mark">E</span> Empower Learn</div>
   <nav>
-    <% if (user.role !== 'faculty') { %>
-      <a href="/" class="<%= typeof active !== 'undefined' && active === 'dashboard' ? 'active' : '' %>">Dashboard</a>
-    <% } %>
-    <% if (typeof navShowStudents !== 'undefined' && navShowStudents) { %>
-      <a href="/students" class="<%= typeof active !== 'undefined' && active === 'students' ? 'active' : '' %>">Students</a>
-    <% } %>
-    <% if (typeof navShowLeads !== 'undefined' && navShowLeads) { %>
-      <a href="/leads" class="<%= typeof active !== 'undefined' && active === 'leads' ? 'active' : '' %>">Leads</a>
-    <% } %>
-    <% if (typeof navShowFees !== 'undefined' && navShowFees) { %>
-      <a href="/fees" class="<%= typeof active !== 'undefined' && active === 'fees' ? 'active' : '' %>">Fee Collection</a>
-    <% } %>
-    <a href="/tasks" class="<%= typeof active !== 'undefined' && active === 'tasks' ? 'active' : '' %>">Tasks</a>
     <% if (typeof navShowBatches !== 'undefined' && navShowBatches) { %>
       <a href="/batches" class="<%= typeof active !== 'undefined' && active === 'batches' ? 'active' : '' %>">Batches</a>
     <% } %>

@@ -6,13 +6,7 @@ const { requireLogin, requireAdmin } = require('../middleware/auth');
 
 // Fields captured from the checkbox grid in the Staff & Access form
 const PERM_FIELDS = [
-  'perm_view_students', 'perm_edit_students',
-  'perm_view_fee_allocated', 'perm_edit_fee_allocated',
-  'perm_view_fee_collected', 'perm_edit_fee_collected',
-  'perm_view_fee_due', 'perm_view_fee_ageing', 'perm_view_fee_due_percentage',
   'perm_view_batches', 'perm_edit_batches', 'perm_edit_courses',
-  'perm_view_invoices', 'perm_edit_invoices',
-  'perm_view_leads', 'perm_edit_leads',
 ];
 
 function permValues(body) {
@@ -42,8 +36,6 @@ router.post('/', requireLogin, requireAdmin, async (req, res) => {
 
   const hash = bcrypt.hashSync(password || 'changeme123', 10);
 
-  // sales_staff role always has full rights over their own records (enforced in middleware);
-  // staff role uses the checkbox permissions from the form.
   await db.prepare(`
     INSERT INTO users (
       username, password, name, role, designation,
@@ -81,11 +73,15 @@ router.post('/:id/delete', requireLogin, requireAdmin, async (req, res) => {
   if (parseInt(req.params.id, 10) === req.session.user.id) {
     return res.status(400).render('error', { message: 'You cannot delete your own account while logged in.', user: req.session.user });
   }
-  const studentCount = (await db.prepare('SELECT COUNT(*) AS c FROM enrollments WHERE sales_staff_id = ?').get(req.params.id)).c;
-  if (studentCount > 0) {
-    return res.status(400).render('error', { message: `Cannot delete this staff member — ${studentCount} enrollment(s) are still assigned to them. Reassign those first, or deactivate this account instead.`, user: req.session.user });
+  const linkedBatches = (await db.prepare('SELECT COUNT(*) AS c FROM batches WHERE faculty_id = ?').get(req.params.id)).c;
+  if (linkedBatches > 0) {
+    return res.status(400).render('error', { message: `Cannot delete this account — they are set as Faculty on ${linkedBatches} batch(es). Change the Faculty on those batches first, or deactivate this account instead.`, user: req.session.user });
   }
-  await db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
+  try {
+    await db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
+  } catch (e) {
+    return res.status(400).render('error', { message: 'Cannot delete this account because it is linked to existing records (for example batches or courses it created). Deactivate it instead — unchecking "Active" on its Edit page disables login without deleting anything.', user: req.session.user });
+  }
   res.redirect('/users');
 });
 

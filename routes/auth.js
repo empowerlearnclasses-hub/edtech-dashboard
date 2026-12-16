@@ -22,20 +22,9 @@ router.post('/login', async (req, res) => {
     name: user.name,
     role: user.role,
     designation: user.designation,
-    perm_view_students: user.perm_view_students,
-    perm_edit_students: user.perm_edit_students,
-    perm_view_fee_allocated: user.perm_view_fee_allocated,
-    perm_edit_fee_allocated: user.perm_edit_fee_allocated,
-    perm_view_fee_collected: user.perm_view_fee_collected,
-    perm_edit_fee_collected: user.perm_edit_fee_collected,
-    perm_view_fee_due: user.perm_view_fee_due,
-    perm_view_fee_ageing: user.perm_view_fee_ageing,
-    perm_view_fee_due_percentage: user.perm_view_fee_due_percentage,
     perm_view_batches: user.perm_view_batches,
     perm_edit_batches: user.perm_edit_batches,
     perm_edit_courses: user.perm_edit_courses,
-    perm_view_invoices: user.perm_view_invoices,
-    perm_edit_invoices: user.perm_edit_invoices,
   };
   res.redirect('/');
 });

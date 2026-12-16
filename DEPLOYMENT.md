@@ -34,7 +34,7 @@ these steps are entirely about creating accounts and setting configuration, not 
 
 1. In Supabase, go to **Storage** in the left sidebar.
 2. Click **New bucket**, name it `uploads`, and toggle it **Public** (so the logo/QR code
-   can be shown on invoices without needing a login).
+   can be shown without needing a login).
 3. Go to **Project Settings → API**. Copy the **Project URL** (this is your `SUPABASE_URL`)
    and the **service_role** key (this is your `SUPABASE_SERVICE_KEY` — not the "anon" key,
    the service_role one; it's below it on the same page, and Supabase shows a warning that

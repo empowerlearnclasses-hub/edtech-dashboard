@@ -6,13 +6,13 @@
       <h1><%= batch.name %></h1>
       <p class="subtitle">
         <%= (batch.faculty_account_name || batch.faculty_name) ? 'Faculty: ' + (batch.faculty_account_name || batch.faculty_name) + ' · ' : '' %>
-        <%= batch.start_date || '—' %> to <%= batch.end_date || '—' %> · <%= studentCount %> student<%= studentCount === 1 ? '' : 's' %>
+        <%= batch.start_date || '—' %> to <%= batch.end_date || '—' %>
       </p>
     </div>
     <% if (canManage) { %>
     <div style="display:flex; gap:8px;">
       <a href="/batches/<%= batch.id %>/edit" class="btn btn-outline">Edit Batch</a>
-      <form method="POST" action="/batches/<%= batch.id %>/delete" onsubmit="return confirm('Delete this batch and its entire calendar? Students assigned to it must be moved first.');">
+      <form method="POST" action="/batches/<%= batch.id %>/delete" onsubmit="return confirm('Delete this batch and its entire calendar? This cannot be undone.');">
         <button type="submit" class="btn btn-danger">Delete</button>
       </form>
     </div>
