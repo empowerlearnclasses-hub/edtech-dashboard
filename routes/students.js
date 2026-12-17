@@ -24,10 +24,10 @@ router.get('/search', async (req, res) => {
     SELECT s.id, s.name, s.phone, s.email, s.place,
       EXISTS (SELECT 1 FROM class_students cs WHERE cs.student_id = s.id AND cs.class_id = ?) AS in_class
     FROM students s
-    WHERE LOWER(s.name) LIKE ?
+    WHERE s.active = 1 AND (LOWER(s.name) LIKE ?
        OR LOWER(COALESCE(s.email,'')) LIKE ?
        OR LOWER(COALESCE(s.place,'')) LIKE ?
-       ${digits ? "OR regexp_replace(COALESCE(s.phone,''), '\\D', '', 'g') LIKE ?" : ''}
+       ${digits ? "OR regexp_replace(COALESCE(s.phone,''), '\\D', '', 'g') LIKE ?" : ''})
     ORDER BY LOWER(s.name), s.id LIMIT 10
   `).all(...[classId, like, like, like].concat(digits ? ['%' + digits + '%'] : []));
   res.json(rows);
@@ -37,13 +37,15 @@ router.get('/search', async (req, res) => {
 router.get('/', async (req, res) => {
   const q = (req.query.q || '').trim();
   const like = '%' + q.toLowerCase() + '%';
+  const show = req.query.show === 'inactive' ? 'inactive' : 'active';
   const students = await db.prepare(`
     SELECT s.*, (SELECT COUNT(*) FROM class_students cs WHERE cs.student_id = s.id) AS class_count
     FROM students s
-    ${q ? `WHERE LOWER(s.name) LIKE ? OR LOWER(COALESCE(s.phone,'')) LIKE ? OR LOWER(COALESCE(s.email,'')) LIKE ? OR LOWER(COALESCE(s.place,'')) LIKE ?` : ''}
+    WHERE s.active = ? ${q ? `AND (LOWER(s.name) LIKE ? OR LOWER(COALESCE(s.phone,'')) LIKE ? OR LOWER(COALESCE(s.email,'')) LIKE ? OR LOWER(COALESCE(s.place,'')) LIKE ?)` : ''}
     ORDER BY LOWER(s.name), s.id
-  `).all(...(q ? [like, like, like, like] : []));
-  res.render('students_list', { user: req.session.user, students, q, A, success: req.query.ok || null });
+  `).all(...[show === 'active' ? 1 : 0].concat(q ? [like, like, like, like] : []));
+  const other = await db.prepare('SELECT COUNT(*) AS n FROM students WHERE active = ?').get(show === 'active' ? 0 : 1);
+  res.render('students_list', { user: req.session.user, students, q, show, otherCount: other.n, A, success: req.query.ok || null, error: req.query.err || null });
 });
 
 // ---------- ADD ----------
@@ -131,14 +133,31 @@ router.post('/:id', A.requireEditStudents, async (req, res) => {
   res.redirect('/students/' + existing.id + '?ok=' + encodeURIComponent('Student updated.'));
 });
 
-router.post('/:id/delete', A.requireEditStudents, async (req, res) => {
+// Deactivate / reactivate (history in classes and fees is kept)
+router.post('/:id/toggle', A.requireEditStudents, async (req, res) => {
   const existing = await loadStudent(req, res); if (!existing) return;
-  const n = await db.prepare('SELECT COUNT(*) AS n FROM class_students WHERE student_id = ?').get(existing.id);
-  if (n.n > 0) {
-    return res.redirect('/students/' + existing.id + '?err=' + encodeURIComponent('This student is in a class. Remove them from every class first, then delete.'));
+  await db.prepare('UPDATE students SET active = ? WHERE id = ?').run(existing.active ? 0 : 1, existing.id);
+  res.redirect('/students/' + existing.id + '?ok=' + encodeURIComponent(existing.active
+    ? 'Student deactivated. They no longer appear when adding students to a class.' : 'Student reactivated.'));
+});
+
+// Delete: admin only, and only from the Deactivated list.
+router.post('/:id/delete', async (req, res) => {
+  const user = req.session.user;
+  if (user.role !== 'admin') {
+    return res.status(403).render('error', { message: 'Only the admin can delete students.', user });
   }
+  const existing = await loadStudent(req, res); if (!existing) return;
+  if (existing.active) {
+    return res.redirect('/students/' + existing.id + '?err=' + encodeURIComponent('Deactivate the student first. Only deactivated students can be deleted.'));
+  }
+  const pay = await db.prepare(`SELECT COUNT(*) AS n FROM fee_payments p JOIN class_students cs ON cs.id = p.class_student_id WHERE cs.student_id = ?`).get(existing.id);
+  if (pay.n > 0) {
+    return res.redirect('/students/' + existing.id + '?err=' + encodeURIComponent('This student has fee payments recorded. Delete those payments in Fees first, then delete the student.'));
+  }
+  await db.prepare('DELETE FROM class_students WHERE student_id = ?').run(existing.id);
   await db.prepare('DELETE FROM students WHERE id = ?').run(existing.id);
-  res.redirect('/students?ok=' + encodeURIComponent('Student deleted.'));
+  res.redirect('/students?show=inactive&ok=' + encodeURIComponent('Student deleted.'));
 });
 
 module.exports = router;

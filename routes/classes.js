@@ -164,7 +164,7 @@ router.get('/:id/students/add', requireAddToClass, async (req, res) => {
 // Add an existing student to this class
 router.post('/:id/students', requireAddToClass, async (req, res) => {
   const cls = await loadClass(req, res); if (!cls) return;
-  const student = await db.prepare('SELECT id FROM students WHERE id = ?').get(Number(req.body.student_id) || 0);
+  const student = await db.prepare('SELECT id FROM students WHERE id = ? AND active = 1').get(Number(req.body.student_id) || 0);
   if (!student) return res.redirect('/classes/' + cls.id + '/students/add?err=' + encodeURIComponent('Student not found.'));
   const dup = await db.prepare('SELECT 1 FROM class_students WHERE class_id = ? AND student_id = ?').get(cls.id, student.id);
   if (dup) return res.redirect('/classes/' + cls.id + '?err=' + encodeURIComponent('That student is already in this class.'));

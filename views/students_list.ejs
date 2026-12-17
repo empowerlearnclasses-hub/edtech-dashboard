@@ -10,10 +10,16 @@
 
   <% if (success) { %><div class="alert alert-success"><%= success %></div><% } %>
 
+  <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+  <div style="display:flex; gap:8px; margin-bottom:14px;">
+    <a href="/students" class="btn btn-sm <%= show === 'active' ? 'btn-primary' : 'btn-outline' %>">Active</a>
+    <a href="/students?show=inactive" class="btn btn-sm <%= show === 'inactive' ? 'btn-primary' : 'btn-outline' %>">Deactivated<% if (show === 'active' && otherCount) { %> (<%= otherCount %>)<% } %></a>
+  </div>
   <form method="GET" action="/students" style="display:flex; gap:8px; margin-bottom: 14px; max-width: 520px;">
+    <input type="hidden" name="show" value="<%= show %>">
     <input type="text" name="q" value="<%= q %>" placeholder="Search by name, phone, email or place" style="flex:1;">
     <button type="submit" class="btn btn-outline">Search</button>
-    <% if (q) { %><a href="/students" class="btn btn-outline">Clear</a><% } %>
+    <% if (q) { %><a href="/students<%= show === 'inactive' ? '?show=inactive' : '' %>" class="btn btn-outline">Clear</a><% } %>
   </form>
 
   <div class="table-wrap">
@@ -22,7 +28,7 @@
       <tbody>
         <% if (!students.length) { %>
           <tr><td colspan="6" style="color:var(--text-muted); text-align:center; padding:24px;">
-            <%= q ? 'No students match your search.' : 'No students yet.' %><% if (!q && A.canEditStudents(user)) { %> Click "+ Add student".<% } %>
+            <%= q ? 'No students match your search.' : (show === 'inactive' ? 'No deactivated students.' : 'No students yet.') %><% if (!q && show === 'active' && A.canEditStudents(user)) { %> Click "+ Add student".<% } %>
           </td></tr>
         <% } %>
         <% students.forEach(s => { %>
@@ -32,7 +38,19 @@
           <td data-label="Email"><%= s.email || '—' %></td>
           <td data-label="Place"><%= s.place || '—' %></td>
           <td data-label="Classes"><%= s.class_count %></td>
-          <td><a href="/students/<%= s.id %>" class="btn btn-sm btn-outline">Open</a></td>
+          <td style="white-space:nowrap;">
+            <a href="/students/<%= s.id %>" class="btn btn-sm btn-outline">Open</a>
+            <% if (A.canEditStudents(user)) { %>
+            <form method="POST" action="/students/<%= s.id %>/toggle" style="display:inline;">
+              <button type="submit" class="btn btn-sm <%= s.active ? 'btn-danger' : 'btn-outline' %>"><%= s.active ? 'Deactivate' : 'Reactivate' %></button>
+            </form>
+            <% } %>
+            <% if (!s.active && user.role === 'admin') { %>
+            <form method="POST" action="/students/<%= s.id %>/delete" style="display:inline;" onsubmit="return confirm('Delete this student permanently? They will also be removed from <%= s.class_count %> class(es). This cannot be undone.');">
+              <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+            </form>
+            <% } %>
+          </td>
         </tr>
         <% }) %>
       </tbody>

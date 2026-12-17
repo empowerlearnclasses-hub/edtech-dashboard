@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS students (
   place TEXT,
   notes TEXT,
   duplicate_reason TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
@@ -155,6 +156,7 @@ async function initSchema() {
   `);
 
   await pool.query(`ALTER TABLE students ADD COLUMN IF NOT EXISTS duplicate_reason TEXT`);
+  await pool.query(`ALTER TABLE students ADD COLUMN IF NOT EXISTS active INTEGER NOT NULL DEFAULT 1`);
 
   // One-time: earlier versions only had a Paid / Part / Unpaid label. Turn "Paid" into a payment of
   // the full fee; the label itself is no longer used (status is worked out from the payments).

@@ -2,7 +2,7 @@
 
   <div class="page-header">
     <div>
-      <h1><%= student.name %></h1>
+      <h1><%= student.name %> <% if (!student.active) { %><span class="badge badge-red" style="font-size:12px; vertical-align:middle;">Deactivated</span><% } %></h1>
       <p class="subtitle">
         <%= student.phone || 'No phone' %> · <%= student.email || 'No email' %> · <%= student.place || 'No place' %>
       </p>
@@ -11,7 +11,10 @@
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
       <a href="/students" class="btn btn-outline">All students</a>
-      <% if (A.canEditStudents(user)) { %><a href="/students/<%= student.id %>/edit" class="btn btn-outline">Edit student</a><% } %>
+      <% if (A.canEditStudents(user)) { %><a href="/students/<%= student.id %>/edit" class="btn btn-outline">Edit student</a>
+      <form method="POST" action="/students/<%= student.id %>/toggle" style="display:inline;">
+        <button type="submit" class="btn <%= student.active ? 'btn-danger' : 'btn-outline' %>"><%= student.active ? 'Deactivate' : 'Reactivate' %></button>
+      </form><% } %>
     </div>
   </div>
 
@@ -52,8 +55,8 @@
   </div>
   <% } %>
 
-  <% if (A.canEditStudents(user) && totalClasses === 0) { %>
-  <form method="POST" action="/students/<%= student.id %>/delete" style="margin-top: 20px;" onsubmit="return confirm('Delete this student from the Student Master?');">
+  <% if (!student.active && user.role === 'admin') { %>
+  <form method="POST" action="/students/<%= student.id %>/delete" style="margin-top: 20px;" onsubmit="return confirm('Delete this student permanently? They will also be removed from <%= totalClasses %> class(es). This cannot be undone.');">
     <button type="submit" class="btn btn-sm btn-danger">Delete this student</button>
   </form>
   <% } %>

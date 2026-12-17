@@ -20,8 +20,10 @@ function blankStaff() {
 
 // ---------- LIST ----------
 router.get('/', async (req, res) => {
-  const staff = await db.prepare(`SELECT * FROM users WHERE role = 'staff' ORDER BY active DESC, name`).all();
-  res.render('staff_list', { user: req.session.user, staff, success: req.query.ok || null });
+  const show = req.query.show === 'inactive' ? 'inactive' : 'active';
+  const staff = await db.prepare(`SELECT * FROM users WHERE role = 'staff' AND active = ? ORDER BY name`).all(show === 'active' ? 1 : 0);
+  const other = await db.prepare(`SELECT COUNT(*) AS n FROM users WHERE role = 'staff' AND active = ?`).get(show === 'active' ? 0 : 1);
+  res.render('staff_list', { user: req.session.user, staff, show, otherCount: other.n, success: req.query.ok || null, error: req.query.err || null });
 });
 
 // ---------- ADD ----------
@@ -93,12 +95,27 @@ router.post('/:id', async (req, res) => {
   res.redirect('/staff?ok=' + encodeURIComponent('Changes saved.'));
 });
 
-// ---------- ACTIVATE / DEACTIVATE (staff are never deleted) ----------
+// ---------- ACTIVATE / DEACTIVATE ----------
 router.post('/:id/toggle', async (req, res) => {
   const existing = await loadStaff(req.params.id);
   if (!existing) return res.status(404).render('error', { message: 'Staff member not found.', user: req.session.user });
   await db.prepare('UPDATE users SET active = ? WHERE id = ?').run(existing.active ? 0 : 1, existing.id);
-  res.redirect('/staff?ok=' + encodeURIComponent(existing.active ? 'Staff member deactivated — they can no longer log in.' : 'Staff member activated.'));
+  res.redirect(existing.active
+    ? '/staff?show=inactive&ok=' + encodeURIComponent('Staff member deactivated — they can no longer log in. They are now in the Deactivated list.')
+    : '/staff?ok=' + encodeURIComponent('Staff member activated.'));
+});
+
+// Delete: only deactivated staff, never the logged-in admin, and not while in charge of a class.
+router.post('/:id/delete', async (req, res) => {
+  const existing = await loadStaff(req.params.id);
+  if (!existing) return res.status(404).render('error', { message: 'Staff member not found.', user: req.session.user });
+  const back = (m, ok) => res.redirect('/staff?show=inactive&' + (ok ? 'ok=' : 'err=') + encodeURIComponent(m));
+  if (existing.id === req.session.user.id) return back('You cannot delete your own account.');
+  if (existing.active) return back('Deactivate the staff member first. Only deactivated staff can be deleted.');
+  const n = await db.prepare('SELECT COUNT(*) AS n FROM classes WHERE staff_id = ?').get(existing.id);
+  if (n.n > 0) return back(existing.name + ' is in charge of ' + n.n + ' class(es). Change the staff in charge of those classes first, then delete.');
+  await db.prepare('DELETE FROM users WHERE id = ?').run(existing.id);
+  back('Staff member deleted.', true);
 });
 
 module.exports = router;
