@@ -99,7 +99,8 @@ a:hover { text-decoration: underline; }
   cursor: pointer; font-size: 13px; font-family: inherit; padding: 6px 10px;
 }
 .navbar .user-area button.linklike:hover { color: #fff; }
-.menu-dd { position: relative; display: inline-block; margin-bottom: 16px; }
+.menu-bar { padding: 16px 24px 0; }
+.menu-dd { position: relative; display: inline-block; }
 .menu-dd summary {
   list-style: none; cursor: pointer; padding: 8px 16px; border-radius: 6px;
   background: var(--navy); color: #fff; font-weight: 600; font-size: 13.5px;

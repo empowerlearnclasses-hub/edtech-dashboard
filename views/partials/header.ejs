@@ -21,13 +21,15 @@
 </script>
 </div>
 <% } %>
-<div class="container">
 <% if (typeof user !== 'undefined' && user) { %>
-<details class="menu-dd">
-  <summary>&#9776; Menu</summary>
-  <div class="menu-dd-list">
-    <% if (user.role === 'admin') { %><a href="/settings/company">Settings</a><% } %>
-    <a href="/change-password">Password</a>
-  </div>
-</details>
+<div class="menu-bar">
+  <details class="menu-dd">
+    <summary>&#9776; Menu</summary>
+    <div class="menu-dd-list">
+      <% if (user.role === 'admin') { %><a href="/settings/company">Settings</a><% } %>
+      <a href="/change-password">Password</a>
+    </div>
+  </details>
+</div>
 <% } %>
+<div class="container">
