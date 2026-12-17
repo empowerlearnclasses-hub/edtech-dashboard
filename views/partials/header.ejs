@@ -29,6 +29,7 @@
       <% if (user.role === 'admin' || user.perm_view_classes || user.perm_edit_classes) { %><a href="/classes">Classes</a><% } %>
       <% if (user.role === 'admin' || user.perm_view_students || user.perm_edit_students) { %><a href="/students">Students</a><% } %>
       <% if (user.role === 'admin' || user.perm_manage_fees) { %><a href="/fees">Fees</a><% } %>
+      <% if (user.role === 'admin' || user.perm_daily_updates) { %><a href="/daily">Daily Update</a><% } %>
       <% if (user.role === 'admin') { %>
         <a href="/staff">Staff</a>
         <a href="/settings/company">Settings</a>

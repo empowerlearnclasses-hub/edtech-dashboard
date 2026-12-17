@@ -1,0 +1,84 @@
+<%- include('partials/header', { title: 'Daily Update', user }) %>
+
+  <div class="page-header">
+    <div>
+      <h1>Daily Update</h1>
+      <p class="subtitle">Student follow-up for <strong><%= dateLabel %></strong>. Update the numbers during the day.</p>
+    </div>
+  </div>
+
+  <% if (success) { %><div class="alert alert-success"><%= success %></div><% } %>
+  <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+  <div class="card card-pad" style="max-width: 560px;">
+    <form method="POST" action="/daily" id="dailyForm">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Total students joined today</label>
+          <input type="number" name="students_joined" id="fJoined" min="0" step="1" value="<%= cur.joined %>" required>
+        </div>
+        <div class="form-group full">
+          <label>Out of these, how many you have communicated with</label>
+          <input type="number" name="communicated" id="fComm" min="0" step="1" value="<%= cur.communicated %>" required>
+        </div>
+        <div class="form-group full">
+          <label>Pending (worked out automatically)</label>
+          <div id="fPending" style="font-size:26px; font-weight:700;">—</div>
+        </div>
+        <div class="form-group full">
+          <label>Note (optional)</label>
+          <textarea name="note"><%= cur.note %></textarea>
+        </div>
+      </div>
+      <div style="margin-top: 16px; display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="submit" class="btn btn-primary"><%= saved ? 'Update today\'s numbers' : 'Save' %></button>
+        <% if (saved) { %><button type="button" class="btn btn-outline" id="btnImage">Copy as image</button><% } %>
+      </div>
+      <div id="imgStatus" style="margin-top:10px; font-weight:600;"></div>
+    </form>
+  </div>
+
+  <% if (history.length) { %>
+  <h1 style="font-size:17px; margin: 24px 0 10px;">Earlier days</h1>
+  <div class="table-wrap" style="max-width:760px;">
+    <table>
+      <thead><tr><th>Date</th><th>Joined</th><th>Communicated</th><th>Pending</th><th>Note</th></tr></thead>
+      <tbody>
+        <% history.forEach(h => { %>
+        <tr>
+          <td data-label="Date"><%= h.date %></td>
+          <td data-label="Joined"><%= h.joined %></td>
+          <td data-label="Communicated"><%= h.communicated %></td>
+          <td data-label="Pending"><strong><%= h.pending %></strong></td>
+          <td class="wrap" data-label="Note"><%= h.note %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+
+<script src="/js/report-image.js"></script>
+<script>
+  (function () {
+    var j = document.getElementById('fJoined'), c = document.getElementById('fComm'), p = document.getElementById('fPending');
+    function upd() {
+      var a = parseInt(j.value, 10), b = parseInt(c.value, 10);
+      if (isNaN(a) || isNaN(b)) { p.textContent = '—'; p.style.color = ''; return; }
+      var v = a - b;
+      if (v < 0) { p.textContent = 'Communicated is more than joined'; p.style.fontSize = '15px'; p.style.color = 'var(--red)'; return; }
+      p.style.fontSize = '26px'; p.textContent = v; p.style.color = v > 0 ? 'var(--red)' : 'var(--green)';
+    }
+    j.addEventListener('input', upd); c.addEventListener('input', upd); upd();
+    var btn = document.getElementById('btnImage');
+    if (btn) btn.addEventListener('click', function () {
+      var a = <%- JSON.stringify(Number(cur.joined) || 0) %>, b = <%- JSON.stringify(Number(cur.communicated) || 0) %>;
+      window.shareReportImage({
+        title: 'Daily Update', dateLabel: <%- JSON.stringify(dateLabel).replace(/</g, '\\u003c') %>, fileDate: <%- JSON.stringify(today) %>,
+        rows: [{ name: <%- JSON.stringify(user.name).replace(/</g, '\\u003c') %>, joined: a, communicated: b, pending: Math.max(a - b, 0) }],
+        note: <%- JSON.stringify(cur.note || '').replace(/</g, '\\u003c') %>
+      }, document.getElementById('imgStatus'));
+    });
+  })();
+</script>
+<%- include('partials/footer') %>

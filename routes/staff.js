@@ -114,6 +114,7 @@ router.post('/:id/delete', async (req, res) => {
   if (existing.active) return back('Deactivate the staff member first. Only deactivated staff can be deleted.');
   const n = await db.prepare('SELECT COUNT(*) AS n FROM classes WHERE staff_id = ?').get(existing.id);
   if (n.n > 0) return back(existing.name + ' is in charge of ' + n.n + ' class(es). Change the staff in charge of those classes first, then delete.');
+  await db.prepare('DELETE FROM daily_updates WHERE user_id = ?').run(existing.id);
   await db.prepare('DELETE FROM users WHERE id = ?').run(existing.id);
   back('Staff member deleted.', true);
 });

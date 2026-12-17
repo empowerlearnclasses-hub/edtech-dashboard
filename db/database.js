@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS users (
   perm_view_students INTEGER NOT NULL DEFAULT 0,
   perm_edit_students INTEGER NOT NULL DEFAULT 0,
   perm_manage_fees INTEGER NOT NULL DEFAULT 0,
+  perm_daily_updates INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
@@ -121,6 +122,17 @@ CREATE TABLE IF NOT EXISTS class_students (
   UNIQUE(class_id, student_id)
 );
 
+CREATE TABLE IF NOT EXISTS daily_updates (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  update_date TEXT NOT NULL,
+  students_joined INTEGER NOT NULL DEFAULT 0 CHECK(students_joined >= 0),
+  communicated INTEGER NOT NULL DEFAULT 0 CHECK(communicated >= 0),
+  note TEXT,
+  updated_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS'),
+  UNIQUE(user_id, update_date)
+);
+
 CREATE TABLE IF NOT EXISTS fee_payments (
   id SERIAL PRIMARY KEY,
   class_student_id INTEGER NOT NULL REFERENCES class_students(id) ON DELETE CASCADE,
@@ -152,7 +164,8 @@ async function initSchema() {
       ADD COLUMN IF NOT EXISTS perm_export_joinees INTEGER NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS perm_view_students INTEGER NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS perm_edit_students INTEGER NOT NULL DEFAULT 0,
-      ADD COLUMN IF NOT EXISTS perm_manage_fees INTEGER NOT NULL DEFAULT 0
+      ADD COLUMN IF NOT EXISTS perm_manage_fees INTEGER NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS perm_daily_updates INTEGER NOT NULL DEFAULT 0
   `);
 
   await pool.query(`ALTER TABLE students ADD COLUMN IF NOT EXISTS duplicate_reason TEXT`);

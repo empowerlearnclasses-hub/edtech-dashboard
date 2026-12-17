@@ -1,0 +1,34 @@
+<%- include('partials/header', { title: 'Edit daily update', user }) %>
+
+  <div class="page-header">
+    <div>
+      <h1>Daily update</h1>
+      <p class="subtitle"><strong><%= member.name %></strong> · <%= dateLabel %></p>
+    </div>
+    <a href="/daily?date=<%= date %>" class="btn btn-outline">Back</a>
+  </div>
+
+  <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+  <div class="card card-pad" style="max-width: 560px;">
+    <form method="POST" action="/daily/edit">
+      <input type="hidden" name="user_id" value="<%= member.id %>">
+      <input type="hidden" name="date" value="<%= date %>">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Total students joined</label>
+          <input type="number" name="students_joined" min="0" step="1" value="<%= cur.joined %>" required>
+        </div>
+        <div class="form-group full">
+          <label>Communicated</label>
+          <input type="number" name="communicated" min="0" step="1" value="<%= cur.communicated %>" required>
+        </div>
+        <div class="form-group full">
+          <label>Note (optional)</label>
+          <textarea name="note"><%= cur.note %></textarea>
+        </div>
+      </div>
+      <div style="margin-top:16px;"><button type="submit" class="btn btn-primary">Save</button></div>
+    </form>
+  </div>
+<%- include('partials/footer') %>

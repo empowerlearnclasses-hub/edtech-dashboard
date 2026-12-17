@@ -31,6 +31,7 @@ router.post('/login', async (req, res) => {
     perm_view_students: user.perm_view_students,
     perm_edit_students: user.perm_edit_students,
     perm_manage_fees: user.perm_manage_fees,
+    perm_daily_updates: user.perm_daily_updates,
   };
   res.redirect('/');
 });
