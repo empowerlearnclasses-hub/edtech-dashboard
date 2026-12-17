@@ -1,7 +1,7 @@
 :root {
-  --navy: #1E3350;
-  --navy-dark: #142438;
-  --navy-light: #2C4A70;
+  --navy: #0B1F3F;
+  --navy-dark: #061429;
+  --navy-light: #1A3562;
   --ochre: #B8712E;
   --ochre-light: #F3E4D0;
   --green: #2F7A4F;
@@ -12,9 +12,9 @@
   --teal-light: #DCEFEF;
   --warn: #C2410C;
   --warn-light: #FDEAE0;
-  --bg: #F5F6F8;
+  --bg: #FFFFFF;
   --surface: #FFFFFF;
-  --border: #E3E6EB;
+  --border: #D5DAE2;
   --text: #1F2430;
   --text-muted: #6B7280;
   --radius: 8px;
@@ -385,7 +385,7 @@ textarea { resize: vertical; min-height: 70px; }
 .cal-day.is-today {
   outline: 2px solid var(--navy);
   outline-offset: -2px;
-  box-shadow: 0 2px 8px rgba(30, 51, 80, 0.18);
+  box-shadow: 0 2px 8px rgba(11, 31, 63, 0.18);
   position: relative;
 }
 .cal-day.is-today .num { color: var(--navy); font-weight: 800; }
