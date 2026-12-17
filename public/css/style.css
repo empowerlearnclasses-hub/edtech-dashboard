@@ -507,3 +507,8 @@ textarea { resize: vertical; min-height: 70px; }
 .search-results .sr-item.disabled { cursor: not-allowed; color: var(--text-muted); background: #f7f7f9; }
 .search-results .sr-sub { color: var(--text-muted); font-size: 12.5px; }
 .search-results .sr-empty { padding: 12px 14px; color: var(--text-muted); font-size: 13.5px; }
+
+/* whole table row clickable */
+tr.row-link { cursor: pointer; }
+tr.row-link:hover { background: #EEF2F8; }
+tr.row-link a { color: inherit; }
