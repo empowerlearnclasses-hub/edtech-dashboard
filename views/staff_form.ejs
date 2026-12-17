@@ -55,6 +55,12 @@
       <div class="form-section-title">Permissions</div>
       <div class="hint" style="margin-bottom:10px;">These apply to this staff member only. The Classes and Joinees pages will use them once those pages are added.</div>
       <div class="form-grid">
+        <div class="form-group full">
+          <div class="checkbox-row">
+            <input type="checkbox" id="perm_select_all">
+            <label for="perm_select_all"><strong>Select all</strong></label>
+          </div>
+        </div>
         <% [
           ['perm_view_classes', 'View classes'],
           ['perm_edit_classes', 'Edit classes (create and change)'],
@@ -77,4 +83,14 @@
       </div>
     </form>
   </div>
+<script>
+  (function () {
+    var all = document.getElementById('perm_select_all');
+    var boxes = Array.prototype.slice.call(document.querySelectorAll('input[name^="perm_"]'));
+    function sync() { all.checked = boxes.length > 0 && boxes.every(function (b) { return b.checked; }); }
+    all.addEventListener('change', function () { boxes.forEach(function (b) { b.checked = all.checked; }); });
+    boxes.forEach(function (b) { b.addEventListener('change', sync); });
+    sync();
+  })();
+</script>
 <%- include('partials/footer') %>
