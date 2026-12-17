@@ -13,11 +13,11 @@
   <div class="table-wrap">
     <table>
       <thead><tr>
-        <th>Name</th><th>Designation</th><th>Phone</th><th>Username</th><th>Status</th><th class="wrap">Permissions</th><th></th>
+        <th>Name</th><th>Designation</th><th>Phone</th><th>Username</th><th>Status</th><th></th>
       </tr></thead>
       <tbody>
         <% if (!staff.length) { %>
-          <tr><td colspan="7" style="color:var(--text-muted); text-align:center; padding:24px;">No staff added yet. Click "+ Add staff".</td></tr>
+          <tr><td colspan="6" style="color:var(--text-muted); text-align:center; padding:24px;">No staff added yet. Click "+ Add staff".</td></tr>
         <% } %>
         <% staff.forEach(s => { %>
         <tr>
@@ -27,16 +27,6 @@
           <td data-label="Username"><%= s.username %></td>
           <td data-label="Status">
             <% if (s.active) { %><span class="badge badge-green">Active</span><% } else { %><span class="badge badge-red">Inactive</span><% } %>
-          </td>
-          <td class="wrap" data-label="Permissions">
-            <% const any = s.perm_view_classes || s.perm_edit_classes || s.perm_view_joinees || s.perm_edit_joinees || s.perm_own_classes_only || s.perm_export_joinees; %>
-            <% if (s.perm_view_classes) { %><span class="badge badge-gray">View classes</span> <% } %>
-            <% if (s.perm_edit_classes) { %><span class="badge badge-gray">Edit classes</span> <% } %>
-            <% if (s.perm_view_joinees) { %><span class="badge badge-gray">View joinees</span> <% } %>
-            <% if (s.perm_edit_joinees) { %><span class="badge badge-gray">Edit joinees</span> <% } %>
-            <% if (s.perm_own_classes_only) { %><span class="badge badge-ochre">Own classes only</span> <% } %>
-            <% if (s.perm_export_joinees) { %><span class="badge badge-gray">Export</span> <% } %>
-            <% if (!any) { %><span style="color:var(--text-muted)">No permissions</span><% } %>
           </td>
           <td style="white-space:nowrap;">
             <a href="/staff/<%= s.id %>/edit" class="btn btn-sm btn-outline">Edit</a>
