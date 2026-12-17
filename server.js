@@ -43,17 +43,37 @@ app.use(session({
 }));
 
 // Make the current user available to every view.
-app.use((req, res, next) => {
-  res.locals.currentUser = req.session.user || null;
-  next();
+// The logged-in user is re-read from the database on every request, so a deactivated
+// account is logged out straight away and changed permissions apply immediately.
+app.use(async (req, res, next) => {
+  try {
+    if (req.session.user) {
+      const fresh = await db.prepare('SELECT * FROM users WHERE id = ? AND active = 1').get(req.session.user.id);
+      if (!fresh) {
+        return req.session.destroy(() => res.redirect('/login'));
+      }
+      req.session.user = Object.assign({}, req.session.user, {
+        name: fresh.name, role: fresh.role, designation: fresh.designation,
+        perm_view_classes: fresh.perm_view_classes, perm_edit_classes: fresh.perm_edit_classes,
+        perm_view_joinees: fresh.perm_view_joinees, perm_edit_joinees: fresh.perm_edit_joinees,
+        perm_own_classes_only: fresh.perm_own_classes_only, perm_export_joinees: fresh.perm_export_joinees,
+      });
+    }
+    res.locals.currentUser = req.session.user || null;
+    next();
+  } catch (err) { next(err); }
 });
 
 app.use('/', require('./routes/auth'));
+app.use('/staff', require('./routes/staff'));
 app.use('/settings', require('./routes/settings'));
 
 // ---------- HOME ----------
-// The only page behind the login is Company Settings.
-app.get('/', requireLogin, (req, res) => res.redirect('/settings/company'));
+// Admin lands on Company Settings; staff land on a simple welcome page.
+app.get('/', requireLogin, (req, res) => {
+  if (req.session.user.role === 'admin') return res.redirect('/settings/company');
+  res.render('home', { user: req.session.user });
+});
 
 app.use((req, res) => {
   res.status(404).render('error', { message: 'Page not found.', user: req.session.user });

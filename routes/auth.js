@@ -10,7 +10,7 @@ router.get('/login', (req, res) => {
 
 router.post('/login', async (req, res) => {
   const { username, password } = req.body;
-  const user = await db.prepare("SELECT * FROM users WHERE username = ? AND active = 1 AND role = 'admin'").get(username);
+  const user = await db.prepare("SELECT * FROM users WHERE LOWER(username) = LOWER(?) AND active = 1").get(username);
 
   if (!user || !bcrypt.compareSync(password || '', user.password)) {
     return res.render('login', { error: 'Invalid username or password.' });
@@ -22,6 +22,12 @@ router.post('/login', async (req, res) => {
     name: user.name,
     role: user.role,
     designation: user.designation,
+    perm_view_classes: user.perm_view_classes,
+    perm_edit_classes: user.perm_edit_classes,
+    perm_view_joinees: user.perm_view_joinees,
+    perm_edit_joinees: user.perm_edit_joinees,
+    perm_own_classes_only: user.perm_own_classes_only,
+    perm_export_joinees: user.perm_export_joinees,
   };
   res.redirect('/');
 });

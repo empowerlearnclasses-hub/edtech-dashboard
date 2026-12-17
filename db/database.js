@@ -53,6 +53,14 @@ CREATE TABLE IF NOT EXISTS users (
   role TEXT NOT NULL CHECK(role IN ('admin','sales_staff','staff','faculty')),
   active INTEGER NOT NULL DEFAULT 1,
   designation TEXT,
+  phone TEXT,
+  email TEXT,
+  perm_view_classes INTEGER NOT NULL DEFAULT 0,
+  perm_edit_classes INTEGER NOT NULL DEFAULT 0,
+  perm_view_joinees INTEGER NOT NULL DEFAULT 0,
+  perm_edit_joinees INTEGER NOT NULL DEFAULT 0,
+  perm_own_classes_only INTEGER NOT NULL DEFAULT 0,
+  perm_export_joinees INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
@@ -79,6 +87,19 @@ CREATE TABLE IF NOT EXISTS company_settings (
 
 async function initSchema() {
   await pool.query(SCHEMA_SQL);
+
+  // Databases created before the Staff Master existed need the new columns added.
+  await pool.query(`
+    ALTER TABLE users
+      ADD COLUMN IF NOT EXISTS phone TEXT,
+      ADD COLUMN IF NOT EXISTS email TEXT,
+      ADD COLUMN IF NOT EXISTS perm_view_classes INTEGER NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS perm_edit_classes INTEGER NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS perm_view_joinees INTEGER NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS perm_edit_joinees INTEGER NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS perm_own_classes_only INTEGER NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS perm_export_joinees INTEGER NOT NULL DEFAULT 0
+  `);
 
   const { rows: adminRows } = await pool.query(`SELECT id FROM users WHERE role = 'admin' LIMIT 1`);
   if (adminRows.length === 0) {

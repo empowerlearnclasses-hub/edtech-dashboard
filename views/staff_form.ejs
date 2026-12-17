@@ -1,0 +1,80 @@
+<%- include('partials/header', { title: isNew ? 'Add staff' : 'Edit staff', user }) %>
+
+  <div class="page-header">
+    <div>
+      <h1><%= isNew ? 'Add staff' : 'Edit staff' %></h1>
+      <p class="subtitle">Login details and the permissions for this staff member only.</p>
+    </div>
+    <a href="/staff" class="btn btn-outline">Back to Staff</a>
+  </div>
+
+  <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+  <div class="card card-pad" style="max-width: 680px;">
+    <form method="POST" action="<%= isNew ? '/staff' : '/staff/' + member.id %>">
+
+      <div class="form-section-title" style="margin-top:0;">Details</div>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Name *</label>
+          <input type="text" name="name" value="<%= member.name %>" required>
+        </div>
+        <div class="form-group">
+          <label>Designation</label>
+          <input type="text" name="designation" value="<%= member.designation || '' %>">
+        </div>
+        <div class="form-group">
+          <label>Phone</label>
+          <input type="text" name="phone" value="<%= member.phone || '' %>">
+        </div>
+        <div class="form-group full">
+          <label>Email</label>
+          <input type="email" name="email" value="<%= member.email || '' %>">
+        </div>
+      </div>
+
+      <div class="form-section-title">Login</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Username *</label>
+          <input type="text" name="username" value="<%= member.username %>" autocomplete="off" required>
+        </div>
+        <div class="form-group">
+          <label><%= isNew ? 'Password *' : 'New password' %></label>
+          <input type="password" name="password" autocomplete="new-password" <%= isNew ? 'required' : '' %>>
+          <% if (!isNew) { %><div class="hint">Leave blank to keep the current password.</div><% } %>
+        </div>
+        <div class="form-group full">
+          <div class="checkbox-row">
+            <input type="checkbox" id="active" name="active" value="1" <%= member.active ? 'checked' : '' %>>
+            <label for="active">Active (can log in)</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section-title">Permissions</div>
+      <div class="hint" style="margin-bottom:10px;">These apply to this staff member only. The Classes and Joinees pages will use them once those pages are added.</div>
+      <div class="form-grid">
+        <% [
+          ['perm_view_classes', 'View classes'],
+          ['perm_edit_classes', 'Edit classes (create and change)'],
+          ['perm_view_joinees', 'View joinees'],
+          ['perm_edit_joinees', 'Edit joinees (add and change)'],
+          ['perm_own_classes_only', 'See only the classes assigned to them'],
+          ['perm_export_joinees', 'Export joinee list to Excel'],
+        ].forEach(p => { %>
+        <div class="form-group full">
+          <div class="checkbox-row">
+            <input type="checkbox" id="<%= p[0] %>" name="<%= p[0] %>" value="1" <%= member[p[0]] ? 'checked' : '' %>>
+            <label for="<%= p[0] %>"><%= p[1] %></label>
+          </div>
+        </div>
+        <% }) %>
+      </div>
+
+      <div style="margin-top: 20px;">
+        <button type="submit" class="btn btn-primary"><%= isNew ? 'Add staff' : 'Save changes' %></button>
+      </div>
+    </form>
+  </div>
+<%- include('partials/footer') %>
