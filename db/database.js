@@ -83,6 +83,32 @@ CREATE TABLE IF NOT EXISTS company_settings (
   upi_id TEXT,
   updated_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
+
+CREATE TABLE IF NOT EXISTS classes (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  start_date TEXT,
+  end_date TEXT,
+  staff_id INTEGER REFERENCES users(id),
+  notes TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
+);
+
+CREATE TABLE IF NOT EXISTS joinees (
+  id SERIAL PRIMARY KEY,
+  class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  phone TEXT,
+  email TEXT,
+  place TEXT,
+  fee_amount NUMERIC NOT NULL DEFAULT 0,
+  paid_status TEXT NOT NULL DEFAULT 'unpaid' CHECK(paid_status IN ('paid','part','unpaid')),
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
+);
+
+CREATE INDEX IF NOT EXISTS idx_joinees_class ON joinees(class_id);
 `;
 
 async function initSchema() {

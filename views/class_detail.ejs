@@ -1,0 +1,79 @@
+<%- include('partials/header', { title: cls.name, user }) %>
+
+  <div class="page-header">
+    <div>
+      <h1><%= cls.name %></h1>
+      <p class="subtitle">
+        <%= cls.start_date %> to <%= cls.end_date %> ·
+        Staff in charge: <%= cls.staff_name || '—' %> ·
+        <% if (cls.status === 'Ongoing') { %><span class="badge badge-green">Ongoing</span>
+        <% } else if (cls.status === 'Upcoming') { %><span class="badge badge-ochre">Upcoming</span>
+        <% } else { %><span class="badge badge-gray">Completed</span><% } %>
+      </p>
+      <% if (cls.notes) { %><p class="subtitle" style="margin-top:4px;"><%= cls.notes %></p><% } %>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a href="/classes" class="btn btn-outline">All classes</a>
+      <% if (A.canEditClasses(user)) { %><a href="/classes/<%= cls.id %>/edit" class="btn btn-outline">Edit class</a><% } %>
+      <% if (A.canExportJoinees(user) && A.canViewJoinees(user)) { %><a href="/classes/<%= cls.id %>/export" class="btn btn-outline">Export joinees</a><% } %>
+    </div>
+  </div>
+
+  <% if (success) { %><div class="alert alert-success"><%= success %></div><% } %>
+  <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+  <% if (!A.canViewJoinees(user)) { %>
+    <div class="card card-pad" style="color:var(--text-muted);">You do not have permission to view the joinees of this class.</div>
+  <% } else { %>
+  <div class="page-header" style="margin-top: 8px;">
+    <div>
+      <h1 style="font-size:17px;">Joinees (<%= joinees.length %>)</h1>
+      <p class="subtitle">Total fee ₹<%= totalFee.toLocaleString('en-IN') %> · <%= paidCount %> fully paid</p>
+    </div>
+    <% if (A.canEditJoinees(user)) { %><a href="/classes/<%= cls.id %>/joinees/new" class="btn btn-primary">+ Add joinee</a><% } %>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>#</th><th>Name</th><th>Phone</th><th>Email</th><th>Place</th><th>Fee</th><th>Paid status</th><th>Notes</th><th></th>
+      </tr></thead>
+      <tbody>
+        <% if (!joinees.length) { %>
+          <tr><td colspan="9" style="color:var(--text-muted); text-align:center; padding:24px;">No joinees yet for this class.</td></tr>
+        <% } %>
+        <% joinees.forEach((j, i) => { %>
+        <tr>
+          <td data-label="#"><%= i + 1 %></td>
+          <td data-label="Name"><strong><%= j.name %></strong></td>
+          <td data-label="Phone"><%= j.phone || '—' %></td>
+          <td data-label="Email"><%= j.email || '—' %></td>
+          <td data-label="Place"><%= j.place || '—' %></td>
+          <td data-label="Fee">₹<%= Number(j.fee_amount).toLocaleString('en-IN') %></td>
+          <td data-label="Paid status">
+            <% if (j.paid_status === 'paid') { %><span class="badge badge-green">Paid</span>
+            <% } else if (j.paid_status === 'part') { %><span class="badge badge-warn">Part paid</span>
+            <% } else { %><span class="badge badge-red">Unpaid</span><% } %>
+          </td>
+          <td class="wrap" data-label="Notes"><%= j.notes || '' %></td>
+          <td style="white-space:nowrap;">
+            <% if (A.canEditJoinees(user)) { %>
+              <a href="/classes/<%= cls.id %>/joinees/<%= j.id %>/edit" class="btn btn-sm btn-outline">Edit</a>
+              <form method="POST" action="/classes/<%= cls.id %>/joinees/<%= j.id %>/delete" style="display:inline;" onsubmit="return confirm('Remove this joinee from the class?');">
+                <button type="submit" class="btn btn-sm btn-danger">Remove</button>
+              </form>
+            <% } %>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+
+  <% if (A.canEditClasses(user) && joinees.length === 0 && A.canViewJoinees(user)) { %>
+  <form method="POST" action="/classes/<%= cls.id %>/delete" style="margin-top: 20px;" onsubmit="return confirm('Delete this class?');">
+    <button type="submit" class="btn btn-sm btn-danger">Delete this class</button>
+  </form>
+  <% } %>
+<%- include('partials/footer') %>

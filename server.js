@@ -7,7 +7,7 @@ require('dotenv').config();
 
 const { pool, initSchema } = require('./db/database');
 const db = require('./db/database');
-const { requireLogin } = require('./middleware/auth');
+const { requireLogin, canViewClasses } = require('./middleware/auth');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -65,14 +65,17 @@ app.use(async (req, res, next) => {
 });
 
 app.use('/', require('./routes/auth'));
+app.use('/classes', require('./routes/classes'));
 app.use('/staff', require('./routes/staff'));
 app.use('/settings', require('./routes/settings'));
 
 // ---------- HOME ----------
-// Admin lands on Company Settings; staff land on a simple welcome page.
+// Everyone who can see classes lands on Classes; other staff land on a simple welcome page.
 app.get('/', requireLogin, (req, res) => {
-  if (req.session.user.role === 'admin') return res.redirect('/settings/company');
-  res.render('home', { user: req.session.user });
+  const user = req.session.user;
+  if (canViewClasses(user)) return res.redirect('/classes');
+  if (user.role === 'admin') return res.redirect('/settings/company');
+  res.render('home', { user });
 });
 
 app.use((req, res) => {

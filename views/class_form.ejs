@@ -1,0 +1,49 @@
+<%- include('partials/header', { title: isNew ? 'Add class' : 'Edit class', user }) %>
+
+  <div class="page-header">
+    <div>
+      <h1><%= isNew ? 'Add class' : 'Edit class' %></h1>
+      <p class="subtitle">The topic, the period it runs for, and who is in charge.</p>
+    </div>
+    <a href="<%= isNew ? '/classes' : '/classes/' + cls.id %>" class="btn btn-outline">Back</a>
+  </div>
+
+  <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+  <div class="card card-pad" style="max-width: 680px;">
+    <form method="POST" action="<%= isNew ? '/classes' : '/classes/' + cls.id %>">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Class name / topic *</label>
+          <input type="text" name="name" value="<%= cls.name %>" placeholder="e.g. Excel for Accountants" required>
+        </div>
+        <div class="form-group">
+          <label>Start date *</label>
+          <input type="date" name="start_date" value="<%= cls.start_date || '' %>" required>
+        </div>
+        <div class="form-group">
+          <label>End date *</label>
+          <input type="date" name="end_date" value="<%= cls.end_date || '' %>" required>
+        </div>
+        <% if (!(user.role !== 'admin' && user.perm_own_classes_only)) { %>
+        <div class="form-group full">
+          <label>Staff in charge</label>
+          <select name="staff_id">
+            <option value="">— None —</option>
+            <% staffList.forEach(s => { %>
+              <option value="<%= s.id %>" <%= Number(cls.staff_id) === s.id ? 'selected' : '' %>><%= s.name %><%= s.role === 'admin' ? ' (Admin)' : '' %></option>
+            <% }) %>
+          </select>
+        </div>
+        <% } %>
+        <div class="form-group full">
+          <label>Notes</label>
+          <textarea name="notes"><%= cls.notes || '' %></textarea>
+        </div>
+      </div>
+      <div style="margin-top: 20px;">
+        <button type="submit" class="btn btn-primary"><%= isNew ? 'Create class' : 'Save changes' %></button>
+      </div>
+    </form>
+  </div>
+<%- include('partials/footer') %>
