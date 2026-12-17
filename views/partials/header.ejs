@@ -12,13 +12,6 @@
   <div class="brand"><span class="mark">E</span> Empower Learn</div>
   <div class="user-area">
     <span><%= user.name %></span>
-    <details class="menu-dd">
-      <summary>Menu &#9662;</summary>
-      <div class="menu-dd-list">
-        <% if (user.role === 'admin') { %><a href="/settings/company">Settings</a><% } %>
-        <a href="/change-password">Password</a>
-      </div>
-    </details>
     <form action="/logout" method="POST"><button class="linklike" type="submit">Log out</button></form>
   </div>
 <script>
@@ -29,3 +22,12 @@
 </div>
 <% } %>
 <div class="container">
+<% if (typeof user !== 'undefined' && user) { %>
+<details class="menu-dd">
+  <summary>&#9776; Menu</summary>
+  <div class="menu-dd-list">
+    <% if (user.role === 'admin') { %><a href="/settings/company">Settings</a><% } %>
+    <a href="/change-password">Password</a>
+  </div>
+</details>
+<% } %>
