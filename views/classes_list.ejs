@@ -20,7 +20,7 @@
           <tr><td colspan="6" style="color:var(--text-muted); text-align:center; padding:24px;">No classes yet.<% if (A.canEditClasses(user)) { %> Click "+ Add class".<% } %></td></tr>
         <% } %>
         <% classes.forEach(c => { %>
-        <tr class="row-link" onclick="location.href='/classes/<%= c.id %>'">
+        <tr class="row-link" data-href="/classes/<%= c.id %>">
           <td data-label="Class"><strong><a href="/classes/<%= c.id %>"><%= c.name %></a></strong></td>
           <td data-label="Start"><%= c.start_date || '—' %></td>
           <td data-label="End"><%= c.end_date || '—' %></td>

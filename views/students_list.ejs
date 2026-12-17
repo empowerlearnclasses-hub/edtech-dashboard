@@ -32,14 +32,13 @@
           </td></tr>
         <% } %>
         <% students.forEach(s => { %>
-        <tr>
+        <tr class="row-link" data-href="/students/<%= s.id %>">
           <td data-label="Name"><strong><a href="/students/<%= s.id %>"><%= s.name %></a></strong></td>
           <td data-label="Phone"><%= s.phone || '—' %></td>
           <td data-label="Email"><%= s.email || '—' %></td>
           <td data-label="Place"><%= s.place || '—' %></td>
           <td data-label="Classes"><%= s.class_count %></td>
           <td style="white-space:nowrap;">
-            <a href="/students/<%= s.id %>" class="btn btn-sm btn-outline">Open</a>
             <% if (A.canEditStudents(user)) { %>
             <form method="POST" action="/students/<%= s.id %>/toggle" style="display:inline;">
               <button type="submit" class="btn btn-sm <%= s.active ? 'btn-danger' : 'btn-outline' %>"><%= s.active ? 'Deactivate' : 'Reactivate' %></button>

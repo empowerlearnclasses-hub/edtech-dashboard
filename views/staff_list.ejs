@@ -25,7 +25,7 @@
           <tr><td colspan="6" style="color:var(--text-muted); text-align:center; padding:24px;"><%= show === 'inactive' ? 'No deactivated staff.' : 'No staff added yet. Click "+ Add staff".' %></td></tr>
         <% } %>
         <% staff.forEach(s => { %>
-        <tr>
+        <tr class="row-link" data-href="/staff/<%= s.id %>/edit">
           <td data-label="Name"><strong><%= s.name %></strong></td>
           <td data-label="Designation"><%= s.designation || '—' %></td>
           <td data-label="Phone"><%= s.phone || '—' %></td>
@@ -34,7 +34,6 @@
             <% if (s.active) { %><span class="badge badge-green">Active</span><% } else { %><span class="badge badge-red">Inactive</span><% } %>
           </td>
           <td style="white-space:nowrap;">
-            <a href="/staff/<%= s.id %>/edit" class="btn btn-sm btn-outline">Edit</a>
             <form method="POST" action="/staff/<%= s.id %>/toggle" style="display:inline;">
               <button type="submit" class="btn btn-sm <%= s.active ? 'btn-danger' : 'btn-outline' %>"><%= s.active ? 'Deactivate' : 'Activate' %></button>
             </form>
