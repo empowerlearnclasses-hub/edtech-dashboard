@@ -99,6 +99,20 @@ a:hover { text-decoration: underline; }
   cursor: pointer; font-size: 13px; font-family: inherit; padding: 6px 10px;
 }
 .navbar .user-area button.linklike:hover { color: #fff; }
+.navbar .menu-dd { position: relative; }
+.navbar .menu-dd summary {
+  list-style: none; cursor: pointer; padding: 6px 12px; border-radius: 6px;
+  background: rgba(255,255,255,0.12); color: #fff; font-weight: 600; font-size: 13px;
+}
+.navbar .menu-dd summary::-webkit-details-marker { display: none; }
+.navbar .menu-dd summary:hover { background: rgba(255,255,255,0.2); }
+.navbar .menu-dd-list {
+  position: absolute; right: 0; top: calc(100% + 6px); min-width: 150px; z-index: 50;
+  background: #fff; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.18);
+  padding: 6px; display: flex; flex-direction: column;
+}
+.navbar .menu-dd-list a { color: #222; padding: 8px 12px; border-radius: 6px; font-size: 13.5px; font-weight: 600; }
+.navbar .menu-dd-list a:hover { background: #eef0f4; text-decoration: none; }
 
 .container {
   max-width: 1280px;

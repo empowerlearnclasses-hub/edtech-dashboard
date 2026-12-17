@@ -10,17 +10,22 @@
 <% if (typeof user !== 'undefined' && user) { %>
 <div class="navbar">
   <div class="brand"><span class="mark">E</span> Empower Learn</div>
-  <nav>
-    <% if (user.role === 'admin') { %>
-      <a href="/settings/company" class="active">Settings</a>
-    <% } %>
-  </nav>
   <div class="user-area">
-    <span><%= user.name %><%= user.designation ? ' · ' + user.designation : '' %></span>
-    <span class="role-badge"><%= roleLabel(user.role) %></span>
-    <a href="/change-password" style="color: rgba(255,255,255,0.75)">Password</a>
+    <span><%= user.name %></span>
+    <details class="menu-dd">
+      <summary>Menu &#9662;</summary>
+      <div class="menu-dd-list">
+        <% if (user.role === 'admin') { %><a href="/settings/company">Settings</a><% } %>
+        <a href="/change-password">Password</a>
+      </div>
+    </details>
     <form action="/logout" method="POST"><button class="linklike" type="submit">Log out</button></form>
   </div>
+<script>
+  document.addEventListener('click', function (e) {
+    document.querySelectorAll('details.menu-dd[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+  });
+</script>
 </div>
 <% } %>
 <div class="container">
