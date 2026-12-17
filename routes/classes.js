@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db/database');
 const A = require('../middleware/auth');
+const { phoneClash, nameMatches } = require('../utils/studentChecks');
 
 router.use(A.requireLogin, A.requireViewClasses);
 
@@ -147,18 +148,11 @@ const requireAddToClass = (req, res, next) => {
   next();
 };
 
-// Picker: search the Student Master, add an existing student, or create a new one.
+// Picker: search the Student Master as you type, or create a new student.
+const BLANK_NEW = { name: '', phone: '', email: '', place: '', fee_amount: 0, paid_status: 'unpaid' };
 router.get('/:id/students/add', requireAddToClass, async (req, res) => {
   const cls = await loadClass(req, res); if (!cls) return;
-  const q = (req.query.q || '').trim();
-  const like = '%' + q.toLowerCase() + '%';
-  const matches = await db.prepare(`
-    SELECT s.* FROM students s
-    WHERE s.id NOT IN (SELECT student_id FROM class_students WHERE class_id = ?)
-    ${q ? `AND (LOWER(s.name) LIKE ? OR LOWER(COALESCE(s.phone,'')) LIKE ? OR LOWER(COALESCE(s.email,'')) LIKE ? OR LOWER(COALESCE(s.place,'')) LIKE ?)` : ''}
-    ORDER BY LOWER(s.name), s.id LIMIT 50
-  `).all(...(q ? [cls.id, like, like, like, like] : [cls.id]));
-  res.render('class_add_student', { user: req.session.user, cls, matches, q, A, error: req.query.err || null, newStudent: { name: '', phone: '', email: '', place: '' } });
+  res.render('class_add_student', { user: req.session.user, cls, A, error: req.query.err || null, newStudent: Object.assign({}, BLANK_NEW), dup: null });
 });
 
 // Add an existing student to this class
@@ -182,18 +176,23 @@ router.post('/:id/students/new', requireAddToClass, async (req, res) => {
   if (!A.canEditStudents(user)) {
     return res.status(403).render('error', { message: 'You do not have permission to create new students.', user });
   }
-  const ns = readStudentBody(req.body);
-  const e = readEnrolBody(req.body);
-  const back = (msg) => res.render('class_add_student', { user, cls, matches: [], q: '', A, error: msg, newStudent: ns });
-  if (!ns.name) return back('Name is required.');
-  if (ns.phone) {
-    const clash = await db.prepare('SELECT id, name FROM students WHERE phone = ?').get(ns.phone);
-    if (clash) return back('A student with this phone number already exists in the Student Master: ' + clash.name + '. Search for them and add them instead.');
+  const ns = Object.assign({}, readStudentBody(req.body), readEnrolBody(req.body));
+  const view = (extra) => res.render('class_add_student', Object.assign({ user, cls, A, error: null, newStudent: ns, dup: null }, extra));
+  if (!ns.name) return view({ error: 'Name is required.' });
+
+  const pc = await phoneClash(ns.phone);
+  if (pc) return view({ dup: { type: 'phone', student: pc } });
+
+  const same = await nameMatches(ns.name);
+  const reason = (req.body.duplicate_reason || '').trim();
+  if (same.length) {
+    if (!req.body.confirm_duplicate) return view({ dup: { type: 'name', matches: same, reasonError: false } });
+    if (!reason) return view({ dup: { type: 'name', matches: same, reasonError: true } });
   }
-  const r = await db.prepare('INSERT INTO students (name, phone, email, place) VALUES (?, ?, ?, ?)')
-    .run(ns.name, ns.phone || null, ns.email || null, ns.place || null);
+  const r = await db.prepare('INSERT INTO students (name, phone, email, place, duplicate_reason) VALUES (?, ?, ?, ?, ?)')
+    .run(ns.name, ns.phone || null, ns.email || null, ns.place || null, same.length ? reason : null);
   await db.prepare('INSERT INTO class_students (class_id, student_id, fee_amount, paid_status, notes) VALUES (?, ?, ?, ?, ?)')
-    .run(cls.id, r.lastInsertRowid, e.fee_amount, e.paid_status, e.notes || null);
+    .run(cls.id, r.lastInsertRowid, ns.fee_amount, ns.paid_status, ns.notes || null);
   res.redirect('/classes/' + cls.id + '?ok=' + encodeURIComponent('New student created in the Student Master and added to the class.'));
 });
 

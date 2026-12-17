@@ -11,7 +11,7 @@
   <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
 
   <div class="card card-pad" style="max-width: 680px;">
-    <form method="POST" action="<%= isNew ? '/students' : '/students/' + student.id %>">
+    <form id="studentForm" method="POST" action="<%= isNew ? '/students' : '/students/' + student.id %>">
       <div class="form-grid">
         <div class="form-group full">
           <label>Name *</label>
@@ -37,4 +37,5 @@
       <div style="margin-top: 20px;"><button type="submit" class="btn btn-primary"><%= isNew ? 'Add student' : 'Save changes' %></button></div>
     </form>
   </div>
+<%- include('partials/dup_modal', { dup, dupFormId: 'studentForm' }) %>
 <%- include('partials/footer') %>

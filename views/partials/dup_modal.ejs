@@ -1,0 +1,27 @@
+<% if (typeof dup !== 'undefined' && dup) { %>
+<div class="modal-backdrop" id="dupModal">
+  <div class="modal">
+    <% if (dup.type === 'phone') { %>
+      <h2>Duplicate phone number</h2>
+      <p>This phone number is already used by <strong><%= dup.student.name %></strong> in the Student Master. A phone number can only belong to one student, so this student was not saved.</p>
+      <p>Search for <%= dup.student.name %> and add them to the class instead, or enter a different phone number.</p>
+      <div class="modal-actions"><button type="button" class="btn btn-primary" onclick="document.getElementById('dupModal').remove()">OK</button></div>
+    <% } else { %>
+      <h2>A student with this name already exists</h2>
+      <p>Names can repeat, but please check this is not the same person:</p>
+      <div class="dup-list">
+        <% dup.matches.forEach(m => { %>
+          <div><strong><%= m.name %></strong> · <%= m.phone || 'no phone' %> · <%= m.place || 'no place' %><%= m.email ? ' · ' + m.email : '' %></div>
+        <% }) %>
+      </div>
+      <% if (dup.reasonError) { %><div class="alert alert-error">Please enter the reason to continue.</div><% } %>
+      <label style="font-weight:600; font-size:13px;">Reason for adding another student with the same name *</label>
+      <textarea name="duplicate_reason" form="<%= dupFormId %>" placeholder="e.g. Different person from another town"></textarea>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('dupModal').remove()">Cancel</button>
+        <button type="submit" form="<%= dupFormId %>" name="confirm_duplicate" value="1" class="btn btn-primary">Save anyway</button>
+      </div>
+    <% } %>
+  </div>
+</div>
+<% } %>

@@ -7,6 +7,7 @@
         <%= student.phone || 'No phone' %> · <%= student.email || 'No email' %> · <%= student.place || 'No place' %>
       </p>
       <% if (student.notes) { %><p class="subtitle" style="margin-top:4px;"><%= student.notes %></p><% } %>
+      <% if (student.duplicate_reason) { %><p class="subtitle" style="margin-top:4px;"><span class="badge badge-ochre">Same name as another student</span> Reason: <%= student.duplicate_reason %></p><% } %>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
       <a href="/students" class="btn btn-outline">All students</a>

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db/database');
 const A = require('../middleware/auth');
+const { phoneClash, nameMatches } = require('../utils/studentChecks');
 
 router.use(A.requireLogin, A.requireViewStudents);
 
@@ -11,11 +12,25 @@ function readBody(b) {
     place: (b.place || '').trim(), notes: (b.notes || '').trim(),
   };
 }
-// A phone number identifies a student — block a second record with the same number.
-async function phoneClash(phone, exceptId) {
-  if (!phone) return null;
-  return db.prepare('SELECT id, name FROM students WHERE phone = ? AND id <> ?').get(phone, exceptId || 0);
-}
+// ---------- LIVE SEARCH (used by the "add student to class" page) ----------
+router.get('/search', async (req, res) => {
+  const q = (req.query.q || '').trim();
+  if (!q) return res.json([]);
+  const like = '%' + q.toLowerCase() + '%';
+  const digits = q.replace(/\D/g, '');
+  const classId = Number(req.query.class_id) || 0;
+  const rows = await db.prepare(`
+    SELECT s.id, s.name, s.phone, s.email, s.place,
+      EXISTS (SELECT 1 FROM class_students cs WHERE cs.student_id = s.id AND cs.class_id = ?) AS in_class
+    FROM students s
+    WHERE LOWER(s.name) LIKE ?
+       OR LOWER(COALESCE(s.email,'')) LIKE ?
+       OR LOWER(COALESCE(s.place,'')) LIKE ?
+       ${digits ? "OR regexp_replace(COALESCE(s.phone,''), '\\D', '', 'g') LIKE ?" : ''}
+    ORDER BY LOWER(s.name), s.id LIMIT 10
+  `).all(...[classId, like, like, like].concat(digits ? ['%' + digits + '%'] : []));
+  res.json(rows);
+});
 
 // ---------- LIST + SEARCH ----------
 router.get('/', async (req, res) => {
@@ -31,18 +46,28 @@ router.get('/', async (req, res) => {
 });
 
 // ---------- ADD ----------
+const BLANK = { id: null, name: '', phone: '', email: '', place: '', notes: '', duplicate_reason: '' };
+
 router.get('/new', A.requireEditStudents, (req, res) => {
-  res.render('student_form', { user: req.session.user, student: { id: null, name: '', phone: '', email: '', place: '', notes: '' }, error: null, isNew: true });
+  res.render('student_form', { user: req.session.user, student: Object.assign({}, BLANK), error: null, isNew: true, dup: null });
 });
 
 router.post('/', A.requireEditStudents, async (req, res) => {
-  const student = Object.assign({ id: null }, readBody(req.body));
-  const fail = (msg) => res.render('student_form', { user: req.session.user, student, error: msg, isNew: true });
-  if (!student.name) return fail('Name is required.');
-  const clash = await phoneClash(student.phone);
-  if (clash) return fail('A student with this phone number already exists: ' + clash.name + '.');
-  const r = await db.prepare('INSERT INTO students (name, phone, email, place, notes) VALUES (?, ?, ?, ?, ?)')
-    .run(student.name, student.phone || null, student.email || null, student.place || null, student.notes || null);
+  const student = Object.assign({}, BLANK, readBody(req.body));
+  const view = (extra) => res.render('student_form', Object.assign({ user: req.session.user, student, error: null, isNew: true, dup: null }, extra));
+  if (!student.name) return view({ error: 'Name is required.' });
+
+  const pc = await phoneClash(student.phone);
+  if (pc) return view({ dup: { type: 'phone', student: pc } });
+
+  const same = await nameMatches(student.name);
+  const reason = (req.body.duplicate_reason || '').trim();
+  if (same.length) {
+    if (!req.body.confirm_duplicate) return view({ dup: { type: 'name', matches: same, reasonError: false } });
+    if (!reason) return view({ dup: { type: 'name', matches: same, reasonError: true } });
+  }
+  const r = await db.prepare('INSERT INTO students (name, phone, email, place, notes, duplicate_reason) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(student.name, student.phone || null, student.email || null, student.place || null, student.notes || null, same.length ? reason : null);
   res.redirect('/students/' + r.lastInsertRowid + '?ok=' + encodeURIComponent('Student added to the Student Master.'));
 });
 
@@ -74,18 +99,32 @@ router.get('/:id', async (req, res) => {
 // ---------- EDIT / DELETE ----------
 router.get('/:id/edit', A.requireEditStudents, async (req, res) => {
   const student = await loadStudent(req, res); if (!student) return;
-  res.render('student_form', { user: req.session.user, student, error: null, isNew: false });
+  res.render('student_form', { user: req.session.user, student, error: null, isNew: false, dup: null });
 });
 
 router.post('/:id', A.requireEditStudents, async (req, res) => {
   const existing = await loadStudent(req, res); if (!existing) return;
   const student = Object.assign({}, existing, readBody(req.body));
-  const fail = (msg) => res.render('student_form', { user: req.session.user, student, error: msg, isNew: false });
-  if (!student.name) return fail('Name is required.');
-  const clash = await phoneClash(student.phone, existing.id);
-  if (clash) return fail('Another student already has this phone number: ' + clash.name + '.');
-  await db.prepare('UPDATE students SET name = ?, phone = ?, email = ?, place = ?, notes = ? WHERE id = ?')
-    .run(student.name, student.phone || null, student.email || null, student.place || null, student.notes || null, existing.id);
+  const view = (extra) => res.render('student_form', Object.assign({ user: req.session.user, student, error: null, isNew: false, dup: null }, extra));
+  if (!student.name) return view({ error: 'Name is required.' });
+
+  const pc = await phoneClash(student.phone, existing.id);
+  if (pc) return view({ dup: { type: 'phone', student: pc } });
+
+  // A reason is only needed when the name is being changed to one another student already has.
+  const norm = (x) => (x || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  let reasonToSave = existing.duplicate_reason;
+  if (norm(student.name) !== norm(existing.name)) {
+    const same = await nameMatches(student.name, existing.id);
+    if (same.length) {
+      const reason = (req.body.duplicate_reason || '').trim();
+      if (!req.body.confirm_duplicate) return view({ dup: { type: 'name', matches: same, reasonError: false } });
+      if (!reason) return view({ dup: { type: 'name', matches: same, reasonError: true } });
+      reasonToSave = reason;
+    }
+  }
+  await db.prepare('UPDATE students SET name = ?, phone = ?, email = ?, place = ?, notes = ?, duplicate_reason = ? WHERE id = ?')
+    .run(student.name, student.phone || null, student.email || null, student.place || null, student.notes || null, reasonToSave || null, existing.id);
   res.redirect('/students/' + existing.id + '?ok=' + encodeURIComponent('Student updated.'));
 });
 

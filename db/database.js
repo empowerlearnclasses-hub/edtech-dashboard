@@ -104,6 +104,7 @@ CREATE TABLE IF NOT EXISTS students (
   email TEXT,
   place TEXT,
   notes TEXT,
+  duplicate_reason TEXT,
   created_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
@@ -139,6 +140,8 @@ async function initSchema() {
       ADD COLUMN IF NOT EXISTS perm_view_students INTEGER NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS perm_edit_students INTEGER NOT NULL DEFAULT 0
   `);
+
+  await pool.query(`ALTER TABLE students ADD COLUMN IF NOT EXISTS duplicate_reason TEXT`);
 
   // Earlier versions kept each class's people in a "joinees" table. Move them into the
   // Student Master (one student per phone number) and link them to their classes.

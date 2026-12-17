@@ -3,59 +3,50 @@
   <div class="page-header">
     <div>
       <h1>Add student to class</h1>
-      <p class="subtitle">Class: <strong><%= cls.name %></strong>. Pick a student from the Student Master, or create a new one.</p>
+      <p class="subtitle">Class: <strong><%= cls.name %></strong>. Search the Student Master, or create a new student.</p>
     </div>
     <a href="/classes/<%= cls.id %>" class="btn btn-outline">Back to class</a>
   </div>
 
   <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
 
-  <div class="card card-pad" style="margin-bottom: 18px;">
-    <div class="form-section-title" style="margin-top:0;">1. Pick an existing student</div>
-    <form method="GET" action="/classes/<%= cls.id %>/students/add" style="display:flex; gap:8px; margin-bottom: 12px;">
-      <input type="text" name="q" value="<%= q %>" placeholder="Search by name, phone, email or place" style="flex:1;">
-      <button type="submit" class="btn btn-outline">Search</button>
-      <% if (q) { %><a href="/classes/<%= cls.id %>/students/add" class="btn btn-outline">Clear</a><% } %>
-    </form>
-
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Name</th><th>Phone</th><th>Place</th><th>Fee (₹)</th><th>Paid status</th><th></th></tr></thead>
-        <tbody>
-          <% if (!matches.length) { %>
-            <tr><td colspan="6" style="color:var(--text-muted); text-align:center; padding:18px;">
-              <%= q ? 'No matching students outside this class.' : 'Every student in the Student Master is already in this class, or the master is empty.' %>
-            </td></tr>
-          <% } %>
-          <% matches.forEach(m => { %>
-          <tr>
-            <td data-label="Name"><strong><%= m.name %></strong></td>
-            <td data-label="Phone"><%= m.phone || '—' %></td>
-            <td data-label="Place"><%= m.place || '—' %></td>
-            <td data-label="Fee (₹)"><input type="number" name="fee_amount" form="add<%= m.id %>" min="0" step="0.01" value="0" style="width:110px;"></td>
-            <td data-label="Paid status">
-              <select name="paid_status" form="add<%= m.id %>">
-                <option value="unpaid">Unpaid</option><option value="part">Part paid</option><option value="paid">Paid</option>
-              </select>
-            </td>
-            <td>
-              <form id="add<%= m.id %>" method="POST" action="/classes/<%= cls.id %>/students" style="margin:0;">
-                <input type="hidden" name="student_id" value="<%= m.id %>">
-                <button type="submit" class="btn btn-sm btn-primary">Add</button>
-              </form>
-            </td>
-          </tr>
-          <% }) %>
-        </tbody>
-      </table>
+  <div class="card card-pad" style="margin-bottom: 18px; max-width: 680px;">
+    <div class="form-section-title" style="margin-top:0;">1. Find an existing student</div>
+    <div class="search-box">
+      <input type="text" id="studentSearch" placeholder="Type a name or phone number" autocomplete="off">
+      <div class="search-results" id="searchResults" style="display:none;"></div>
     </div>
+
+    <form method="POST" action="/classes/<%= cls.id %>/students" id="addExisting" style="display:none; margin-top: 16px;">
+      <input type="hidden" name="student_id" id="pickedId">
+      <div class="card card-pad" style="background:#f7f8fa; box-shadow:none; margin-bottom: 14px;">
+        <div style="font-weight:700; font-size:15px;" id="pickedName"></div>
+        <div class="sr-sub" id="pickedDetails" style="color:var(--text-muted); font-size:13px; margin-top:2px;"></div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Fee amount for this class (₹)</label>
+          <input type="number" name="fee_amount" min="0" step="0.01" value="0">
+        </div>
+        <div class="form-group">
+          <label>Paid status</label>
+          <select name="paid_status">
+            <option value="unpaid">Unpaid</option><option value="part">Part paid</option><option value="paid">Paid</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top: 14px; display:flex; gap:8px;">
+        <button type="submit" class="btn btn-primary">Add to class</button>
+        <button type="button" class="btn btn-outline" id="clearPick">Choose another</button>
+      </div>
+    </form>
   </div>
 
   <% if (A.canEditStudents(user)) { %>
   <div class="card card-pad" style="max-width: 680px;">
     <div class="form-section-title" style="margin-top:0;">2. Or create a new student</div>
     <div class="hint" style="margin-bottom:10px;">The new student is saved in the Student Master too, so you can add them to other classes later.</div>
-    <form method="POST" action="/classes/<%= cls.id %>/students/new">
+    <form method="POST" action="/classes/<%= cls.id %>/students/new" id="newStudentForm">
       <div class="form-grid">
         <div class="form-group full">
           <label>Name *</label>
@@ -75,12 +66,14 @@
         </div>
         <div class="form-group">
           <label>Fee amount for this class (₹)</label>
-          <input type="number" name="fee_amount" min="0" step="0.01" value="0">
+          <input type="number" name="fee_amount" min="0" step="0.01" value="<%= newStudent.fee_amount %>">
         </div>
         <div class="form-group">
           <label>Paid status</label>
           <select name="paid_status">
-            <option value="unpaid">Unpaid</option><option value="part">Part paid</option><option value="paid">Paid</option>
+            <option value="unpaid" <%= newStudent.paid_status === 'unpaid' ? 'selected' : '' %>>Unpaid</option>
+            <option value="part" <%= newStudent.paid_status === 'part' ? 'selected' : '' %>>Part paid</option>
+            <option value="paid" <%= newStudent.paid_status === 'paid' ? 'selected' : '' %>>Paid</option>
           </select>
         </div>
       </div>
@@ -88,4 +81,64 @@
     </form>
   </div>
   <% } %>
+
+<%- include('partials/dup_modal', { dup, dupFormId: 'newStudentForm' }) %>
+
+<script>
+(function () {
+  var classId = <%= cls.id %>;
+  var box = document.getElementById('studentSearch');
+  var results = document.getElementById('searchResults');
+  var form = document.getElementById('addExisting');
+  var timer = null, seq = 0;
+
+  function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
+
+  function showResults(rows) {
+    results.innerHTML = '';
+    if (!rows.length) {
+      results.innerHTML = '<div class="sr-empty">No student found. You can create a new one below.</div>';
+    }
+    rows.forEach(function (r) {
+      var el = document.createElement('div');
+      el.className = 'sr-item' + (r.in_class ? ' disabled' : '');
+      el.innerHTML = '<strong>' + esc(r.name) + '</strong>' + (r.in_class ? ' <span class="badge badge-gray">Already in this class</span>' : '') +
+        '<div class="sr-sub">' + esc(r.phone || 'No phone') + ' · ' + esc(r.place || 'No place') + (r.email ? ' · ' + esc(r.email) : '') + '</div>';
+      if (!r.in_class) el.addEventListener('click', function () { pick(r); });
+      results.appendChild(el);
+    });
+    results.style.display = 'block';
+  }
+
+  function pick(r) {
+    document.getElementById('pickedId').value = r.id;
+    document.getElementById('pickedName').textContent = r.name;
+    document.getElementById('pickedDetails').textContent = [r.phone || 'No phone', r.email || 'No email', r.place || 'No place'].join(' · ');
+    form.style.display = 'block';
+    results.style.display = 'none';
+    box.value = r.name;
+  }
+
+  box.addEventListener('input', function () {
+    clearTimeout(timer);
+    var q = box.value.trim();
+    form.style.display = 'none';
+    if (!q) { results.style.display = 'none'; return; }
+    timer = setTimeout(function () {
+      var my = ++seq;
+      fetch('/students/search?class_id=' + classId + '&q=' + encodeURIComponent(q), { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (rows) { if (my === seq) showResults(rows); })
+        .catch(function () { results.innerHTML = '<div class="sr-empty">Search failed. Please try again.</div>'; results.style.display = 'block'; });
+    }, 200);
+  });
+
+  document.getElementById('clearPick').addEventListener('click', function () {
+    form.style.display = 'none'; box.value = ''; box.focus();
+  });
+  document.addEventListener('click', function (e) {
+    if (!results.contains(e.target) && e.target !== box) results.style.display = 'none';
+  });
+})();
+</script>
 <%- include('partials/footer') %>
