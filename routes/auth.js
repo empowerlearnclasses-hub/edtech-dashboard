@@ -28,6 +28,8 @@ router.post('/login', async (req, res) => {
     perm_edit_joinees: user.perm_edit_joinees,
     perm_own_classes_only: user.perm_own_classes_only,
     perm_export_joinees: user.perm_export_joinees,
+    perm_view_students: user.perm_view_students,
+    perm_edit_students: user.perm_edit_students,
   };
   res.redirect('/');
 });

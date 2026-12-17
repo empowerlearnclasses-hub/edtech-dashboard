@@ -1,0 +1,40 @@
+<%- include('partials/header', { title: isNew ? 'Add student' : 'Edit student', user }) %>
+
+  <div class="page-header">
+    <div>
+      <h1><%= isNew ? 'Add student' : 'Edit student' %></h1>
+      <p class="subtitle">Saved once in the Student Master. Classes and fees are added from each class.</p>
+    </div>
+    <a href="<%= isNew ? '/students' : '/students/' + student.id %>" class="btn btn-outline">Back</a>
+  </div>
+
+  <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+  <div class="card card-pad" style="max-width: 680px;">
+    <form method="POST" action="<%= isNew ? '/students' : '/students/' + student.id %>">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Name *</label>
+          <input type="text" name="name" value="<%= student.name %>" required>
+        </div>
+        <div class="form-group">
+          <label>Phone</label>
+          <input type="text" name="phone" value="<%= student.phone || '' %>">
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" name="email" value="<%= student.email || '' %>">
+        </div>
+        <div class="form-group full">
+          <label>Place</label>
+          <input type="text" name="place" value="<%= student.place || '' %>">
+        </div>
+        <div class="form-group full">
+          <label>Notes</label>
+          <textarea name="notes"><%= student.notes || '' %></textarea>
+        </div>
+      </div>
+      <div style="margin-top: 20px;"><button type="submit" class="btn btn-primary"><%= isNew ? 'Add student' : 'Save changes' %></button></div>
+    </form>
+  </div>
+<%- include('partials/footer') %>

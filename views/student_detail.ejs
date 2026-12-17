@@ -1,0 +1,54 @@
+<%- include('partials/header', { title: student.name, user }) %>
+
+  <div class="page-header">
+    <div>
+      <h1><%= student.name %></h1>
+      <p class="subtitle">
+        <%= student.phone || 'No phone' %> · <%= student.email || 'No email' %> · <%= student.place || 'No place' %>
+      </p>
+      <% if (student.notes) { %><p class="subtitle" style="margin-top:4px;"><%= student.notes %></p><% } %>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a href="/students" class="btn btn-outline">All students</a>
+      <% if (A.canEditStudents(user)) { %><a href="/students/<%= student.id %>/edit" class="btn btn-outline">Edit student</a><% } %>
+    </div>
+  </div>
+
+  <% if (success) { %><div class="alert alert-success"><%= success %></div><% } %>
+  <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+  <h1 style="font-size:17px; margin: 8px 0 10px;">Classes (<%= totalClasses %>)</h1>
+  <% if (!showClasses) { %>
+    <div class="card card-pad" style="color:var(--text-muted);">You do not have permission to view classes.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Class</th><th>Start</th><th>End</th><th>Fee</th><th>Paid status</th></tr></thead>
+      <tbody>
+        <% if (!enrolments.length) { %>
+          <tr><td colspan="5" style="color:var(--text-muted); text-align:center; padding:22px;">Not in any class yet. Add them from a class page.</td></tr>
+        <% } %>
+        <% enrolments.forEach(e => { %>
+        <tr>
+          <td data-label="Class"><strong><a href="/classes/<%= e.class_id %>"><%= e.class_name %></a></strong></td>
+          <td data-label="Start"><%= e.start_date || '—' %></td>
+          <td data-label="End"><%= e.end_date || '—' %></td>
+          <td data-label="Fee">₹<%= Number(e.fee_amount).toLocaleString('en-IN') %></td>
+          <td data-label="Paid status">
+            <% if (e.paid_status === 'paid') { %><span class="badge badge-green">Paid</span>
+            <% } else if (e.paid_status === 'part') { %><span class="badge badge-warn">Part paid</span>
+            <% } else { %><span class="badge badge-red">Unpaid</span><% } %>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+
+  <% if (A.canEditStudents(user) && totalClasses === 0) { %>
+  <form method="POST" action="/students/<%= student.id %>/delete" style="margin-top: 20px;" onsubmit="return confirm('Delete this student from the Student Master?');">
+    <button type="submit" class="btn btn-sm btn-danger">Delete this student</button>
+  </form>
+  <% } %>
+<%- include('partials/footer') %>

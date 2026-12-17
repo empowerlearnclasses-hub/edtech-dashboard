@@ -15,7 +15,7 @@
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
       <a href="/classes" class="btn btn-outline">All classes</a>
       <% if (A.canEditClasses(user)) { %><a href="/classes/<%= cls.id %>/edit" class="btn btn-outline">Edit class</a><% } %>
-      <% if (A.canExportJoinees(user) && A.canViewJoinees(user)) { %><a href="/classes/<%= cls.id %>/export" class="btn btn-outline">Export joinees</a><% } %>
+      <% if (A.canExportJoinees(user) && A.canViewJoinees(user)) { %><a href="/classes/<%= cls.id %>/export" class="btn btn-outline">Export students</a><% } %>
     </div>
   </div>
 
@@ -23,14 +23,14 @@
   <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
 
   <% if (!A.canViewJoinees(user)) { %>
-    <div class="card card-pad" style="color:var(--text-muted);">You do not have permission to view the joinees of this class.</div>
+    <div class="card card-pad" style="color:var(--text-muted);">You do not have permission to view the students of this class.</div>
   <% } else { %>
   <div class="page-header" style="margin-top: 8px;">
     <div>
-      <h1 style="font-size:17px;">Joinees (<%= joinees.length %>)</h1>
+      <h1 style="font-size:17px;">Students (<%= joinees.length %>)</h1>
       <p class="subtitle">Total fee ₹<%= totalFee.toLocaleString('en-IN') %> · <%= paidCount %> fully paid</p>
     </div>
-    <% if (A.canEditJoinees(user)) { %><a href="/classes/<%= cls.id %>/joinees/new" class="btn btn-primary">+ Add joinee</a><% } %>
+    <% if (A.canEditJoinees(user) && A.canViewStudents(user)) { %><a href="/classes/<%= cls.id %>/students/add" class="btn btn-primary">+ Add student</a><% } %>
   </div>
 
   <div class="table-wrap">
@@ -40,12 +40,12 @@
       </tr></thead>
       <tbody>
         <% if (!joinees.length) { %>
-          <tr><td colspan="9" style="color:var(--text-muted); text-align:center; padding:24px;">No joinees yet for this class.</td></tr>
+          <tr><td colspan="9" style="color:var(--text-muted); text-align:center; padding:24px;">No students in this class yet.</td></tr>
         <% } %>
         <% joinees.forEach((j, i) => { %>
         <tr>
           <td data-label="#"><%= i + 1 %></td>
-          <td data-label="Name"><strong><%= j.name %></strong></td>
+          <td data-label="Name"><strong><% if (A.canViewStudents(user)) { %><a href="/students/<%= j.student_id %>"><%= j.name %></a><% } else { %><%= j.name %><% } %></strong></td>
           <td data-label="Phone"><%= j.phone || '—' %></td>
           <td data-label="Email"><%= j.email || '—' %></td>
           <td data-label="Place"><%= j.place || '—' %></td>
@@ -58,8 +58,8 @@
           <td class="wrap" data-label="Notes"><%= j.notes || '' %></td>
           <td style="white-space:nowrap;">
             <% if (A.canEditJoinees(user)) { %>
-              <a href="/classes/<%= cls.id %>/joinees/<%= j.id %>/edit" class="btn btn-sm btn-outline">Edit</a>
-              <form method="POST" action="/classes/<%= cls.id %>/joinees/<%= j.id %>/delete" style="display:inline;" onsubmit="return confirm('Remove this joinee from the class?');">
+              <a href="/classes/<%= cls.id %>/students/<%= j.id %>/edit" class="btn btn-sm btn-outline">Edit</a>
+              <form method="POST" action="/classes/<%= cls.id %>/students/<%= j.id %>/delete" style="display:inline;" onsubmit="return confirm('Remove this student from the class? (They stay in the Student Master.)');">
                 <button type="submit" class="btn btn-sm btn-danger">Remove</button>
               </form>
             <% } %>

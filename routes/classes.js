@@ -36,7 +36,7 @@ router.get('/', async (req, res) => {
   const own = A.ownClassesOnly(user);
   const rows = await db.prepare(`
     SELECT c.*, u.name AS staff_name,
-      (SELECT COUNT(*) FROM joinees j WHERE j.class_id = c.id) AS joinee_count
+      (SELECT COUNT(*) FROM class_students j WHERE j.class_id = c.id) AS joinee_count
     FROM classes c LEFT JOIN users u ON u.id = c.staff_id
     ${own ? 'WHERE c.staff_id = ?' : ''}
     ORDER BY c.start_date DESC, c.id DESC
@@ -87,7 +87,11 @@ router.get('/:id', async (req, res) => {
   cls.status = classStatus(cls);
   let joinees = [];
   if (A.canViewJoinees(user)) {
-    joinees = await db.prepare('SELECT * FROM joinees WHERE class_id = ? ORDER BY id').all(cls.id);
+    joinees = await db.prepare(`
+      SELECT cs.*, s.name, s.phone, s.email, s.place
+      FROM class_students cs JOIN students s ON s.id = cs.student_id
+      WHERE cs.class_id = ? ORDER BY cs.id
+    `).all(cls.id);
   }
   const totalFee = joinees.reduce((s, j) => s + Number(j.fee_amount || 0), 0);
   const paidCount = joinees.filter(j => j.paid_status === 'paid').length;
@@ -114,71 +118,116 @@ router.post('/:id', A.requireEditClasses, async (req, res) => {
 
 router.post('/:id/delete', A.requireEditClasses, async (req, res) => {
   const cls = await loadClass(req, res); if (!cls) return;
-  const n = await db.prepare('SELECT COUNT(*) AS n FROM joinees WHERE class_id = ?').get(cls.id);
+  const n = await db.prepare('SELECT COUNT(*) AS n FROM class_students WHERE class_id = ?').get(cls.id);
   if (n.n > 0) {
-    return res.redirect('/classes/' + cls.id + '?err=' + encodeURIComponent('This class has joinees. Remove them first, then delete the class.'));
+    return res.redirect('/classes/' + cls.id + '?err=' + encodeURIComponent('This class has students. Remove them from the class first, then delete the class.'));
   }
   await db.prepare('DELETE FROM classes WHERE id = ?').run(cls.id);
   res.redirect('/classes?ok=' + encodeURIComponent('Class deleted.'));
 });
 
-// ---------- JOINEES ----------
-function readJoineeBody(b) {
+// ---------- STUDENTS INSIDE A CLASS ----------
+function readEnrolBody(b) {
   const fee = Number(b.fee_amount);
   return {
-    name: (b.name || '').trim(), phone: (b.phone || '').trim(), email: (b.email || '').trim(),
-    place: (b.place || '').trim(), notes: (b.notes || '').trim(),
     fee_amount: isFinite(fee) && fee >= 0 ? fee : 0,
     paid_status: PAID.includes(b.paid_status) ? b.paid_status : 'unpaid',
+    notes: (b.notes || '').trim(),
   };
 }
+function readStudentBody(b) {
+  return { name: (b.name || '').trim(), phone: (b.phone || '').trim(), email: (b.email || '').trim(), place: (b.place || '').trim() };
+}
+// Adding to a class means picking from the Student Master, so the person must be allowed to see it.
+const requireAddToClass = (req, res, next) => {
+  const u = req.session.user;
+  if (!A.canEditJoinees(u) || !A.canViewStudents(u)) {
+    return res.status(403).render('error', { message: 'You do not have permission to add students to a class.', user: u });
+  }
+  next();
+};
 
-router.get('/:id/joinees/new', A.requireEditJoinees, async (req, res) => {
+// Picker: search the Student Master, add an existing student, or create a new one.
+router.get('/:id/students/add', requireAddToClass, async (req, res) => {
   const cls = await loadClass(req, res); if (!cls) return;
-  const joinee = { id: null, name: '', phone: '', email: '', place: '', fee_amount: 0, paid_status: 'unpaid', notes: '' };
-  res.render('joinee_form', { user: req.session.user, cls, joinee, error: null, isNew: true });
+  const q = (req.query.q || '').trim();
+  const like = '%' + q.toLowerCase() + '%';
+  const matches = await db.prepare(`
+    SELECT s.* FROM students s
+    WHERE s.id NOT IN (SELECT student_id FROM class_students WHERE class_id = ?)
+    ${q ? `AND (LOWER(s.name) LIKE ? OR LOWER(COALESCE(s.phone,'')) LIKE ? OR LOWER(COALESCE(s.email,'')) LIKE ? OR LOWER(COALESCE(s.place,'')) LIKE ?)` : ''}
+    ORDER BY LOWER(s.name), s.id LIMIT 50
+  `).all(...(q ? [cls.id, like, like, like, like] : [cls.id]));
+  res.render('class_add_student', { user: req.session.user, cls, matches, q, A, error: req.query.err || null, newStudent: { name: '', phone: '', email: '', place: '' } });
 });
 
-router.post('/:id/joinees', A.requireEditJoinees, async (req, res) => {
+// Add an existing student to this class
+router.post('/:id/students', requireAddToClass, async (req, res) => {
   const cls = await loadClass(req, res); if (!cls) return;
-  const joinee = Object.assign({ id: null }, readJoineeBody(req.body));
-  if (!joinee.name) return res.render('joinee_form', { user: req.session.user, cls, joinee, error: 'Name is required.', isNew: true });
-  await db.prepare(`
-    INSERT INTO joinees (class_id, name, phone, email, place, fee_amount, paid_status, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(cls.id, joinee.name, joinee.phone || null, joinee.email || null, joinee.place || null, joinee.fee_amount, joinee.paid_status, joinee.notes || null);
-  // "Save and add another" keeps the person on the form
-  if (req.body.add_another) return res.redirect('/classes/' + cls.id + '/joinees/new');
-  res.redirect('/classes/' + cls.id + '?ok=' + encodeURIComponent('Joinee added.'));
+  const student = await db.prepare('SELECT id FROM students WHERE id = ?').get(Number(req.body.student_id) || 0);
+  if (!student) return res.redirect('/classes/' + cls.id + '/students/add?err=' + encodeURIComponent('Student not found.'));
+  const dup = await db.prepare('SELECT 1 FROM class_students WHERE class_id = ? AND student_id = ?').get(cls.id, student.id);
+  if (dup) return res.redirect('/classes/' + cls.id + '?err=' + encodeURIComponent('That student is already in this class.'));
+  const e = readEnrolBody(req.body);
+  await db.prepare('INSERT INTO class_students (class_id, student_id, fee_amount, paid_status, notes) VALUES (?, ?, ?, ?, ?)')
+    .run(cls.id, student.id, e.fee_amount, e.paid_status, e.notes || null);
+  if (req.body.add_another) return res.redirect('/classes/' + cls.id + '/students/add');
+  res.redirect('/classes/' + cls.id + '?ok=' + encodeURIComponent('Student added to the class.'));
 });
 
-async function loadJoinee(req, res, cls) {
-  const j = await db.prepare('SELECT * FROM joinees WHERE id = ? AND class_id = ?').get(req.params.jid, cls.id);
-  if (!j) { res.status(404).render('error', { message: 'Joinee not found.', user: req.session.user }); return null; }
-  return j;
+// Create a brand-new student in the Student Master and add them to this class in one step
+router.post('/:id/students/new', requireAddToClass, async (req, res) => {
+  const user = req.session.user;
+  const cls = await loadClass(req, res); if (!cls) return;
+  if (!A.canEditStudents(user)) {
+    return res.status(403).render('error', { message: 'You do not have permission to create new students.', user });
+  }
+  const ns = readStudentBody(req.body);
+  const e = readEnrolBody(req.body);
+  const back = (msg) => res.render('class_add_student', { user, cls, matches: [], q: '', A, error: msg, newStudent: ns });
+  if (!ns.name) return back('Name is required.');
+  if (ns.phone) {
+    const clash = await db.prepare('SELECT id, name FROM students WHERE phone = ?').get(ns.phone);
+    if (clash) return back('A student with this phone number already exists in the Student Master: ' + clash.name + '. Search for them and add them instead.');
+  }
+  const r = await db.prepare('INSERT INTO students (name, phone, email, place) VALUES (?, ?, ?, ?)')
+    .run(ns.name, ns.phone || null, ns.email || null, ns.place || null);
+  await db.prepare('INSERT INTO class_students (class_id, student_id, fee_amount, paid_status, notes) VALUES (?, ?, ?, ?, ?)')
+    .run(cls.id, r.lastInsertRowid, e.fee_amount, e.paid_status, e.notes || null);
+  res.redirect('/classes/' + cls.id + '?ok=' + encodeURIComponent('New student created in the Student Master and added to the class.'));
+});
+
+async function loadEnrol(req, res, cls) {
+  const e = await db.prepare(`
+    SELECT cs.*, s.name, s.phone FROM class_students cs JOIN students s ON s.id = cs.student_id
+    WHERE cs.id = ? AND cs.class_id = ?
+  `).get(req.params.eid, cls.id);
+  if (!e) { res.status(404).render('error', { message: 'Student not found in this class.', user: req.session.user }); return null; }
+  return e;
 }
 
-router.get('/:id/joinees/:jid/edit', A.requireEditJoinees, async (req, res) => {
+// Edit this student's fee / paid status / notes for this class only
+router.get('/:id/students/:eid/edit', A.requireEditJoinees, async (req, res) => {
   const cls = await loadClass(req, res); if (!cls) return;
-  const joinee = await loadJoinee(req, res, cls); if (!joinee) return;
-  res.render('joinee_form', { user: req.session.user, cls, joinee, error: null, isNew: false });
+  const enrol = await loadEnrol(req, res, cls); if (!enrol) return;
+  res.render('class_student_form', { user: req.session.user, cls, enrol, error: null });
 });
 
-router.post('/:id/joinees/:jid', A.requireEditJoinees, async (req, res) => {
+router.post('/:id/students/:eid', A.requireEditJoinees, async (req, res) => {
   const cls = await loadClass(req, res); if (!cls) return;
-  const existing = await loadJoinee(req, res, cls); if (!existing) return;
-  const joinee = Object.assign({}, existing, readJoineeBody(req.body));
-  if (!joinee.name) return res.render('joinee_form', { user: req.session.user, cls, joinee, error: 'Name is required.', isNew: false });
-  await db.prepare(`
-    UPDATE joinees SET name = ?, phone = ?, email = ?, place = ?, fee_amount = ?, paid_status = ?, notes = ? WHERE id = ?
-  `).run(joinee.name, joinee.phone || null, joinee.email || null, joinee.place || null, joinee.fee_amount, joinee.paid_status, joinee.notes || null, existing.id);
-  res.redirect('/classes/' + cls.id + '?ok=' + encodeURIComponent('Joinee updated.'));
+  const enrol = await loadEnrol(req, res, cls); if (!enrol) return;
+  const e = readEnrolBody(req.body);
+  await db.prepare('UPDATE class_students SET fee_amount = ?, paid_status = ?, notes = ? WHERE id = ?')
+    .run(e.fee_amount, e.paid_status, e.notes || null, enrol.id);
+  res.redirect('/classes/' + cls.id + '?ok=' + encodeURIComponent('Updated.'));
 });
 
-router.post('/:id/joinees/:jid/delete', A.requireEditJoinees, async (req, res) => {
+// Remove from this class only — the student stays in the Student Master
+router.post('/:id/students/:eid/delete', A.requireEditJoinees, async (req, res) => {
   const cls = await loadClass(req, res); if (!cls) return;
-  const existing = await loadJoinee(req, res, cls); if (!existing) return;
-  await db.prepare('DELETE FROM joinees WHERE id = ?').run(existing.id);
-  res.redirect('/classes/' + cls.id + '?ok=' + encodeURIComponent('Joinee removed.'));
+  const enrol = await loadEnrol(req, res, cls); if (!enrol) return;
+  await db.prepare('DELETE FROM class_students WHERE id = ?').run(enrol.id);
+  res.redirect('/classes/' + cls.id + '?ok=' + encodeURIComponent('Removed from this class. The student is still in the Student Master.'));
 });
 
 // ---------- EXPORT (CSV — opens directly in Excel) ----------
@@ -190,14 +239,17 @@ function csvCell(v) {
 }
 router.get('/:id/export', A.requireExportJoinees, async (req, res) => {
   const cls = await loadClass(req, res); if (!cls) return;
-  const joinees = await db.prepare('SELECT * FROM joinees WHERE class_id = ? ORDER BY id').all(cls.id);
+  const joinees = await db.prepare(`
+    SELECT cs.*, s.name, s.phone, s.email, s.place FROM class_students cs JOIN students s ON s.id = cs.student_id
+    WHERE cs.class_id = ? ORDER BY cs.id
+  `).all(cls.id);
   const label = { paid: 'Paid', part: 'Part paid', unpaid: 'Unpaid' };
   const lines = [['No.', 'Name', 'Phone', 'Email', 'Place', 'Fee amount', 'Paid status', 'Notes']];
   joinees.forEach((j, i) => lines.push([i + 1, j.name, j.phone, j.email, j.place, j.fee_amount, label[j.paid_status], j.notes]));
   const csv = '\uFEFF' + lines.map(r => r.map(csvCell).join(',')).join('\r\n');
-  const fname = 'joinees-' + cls.name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + '.csv';
+  const fname = 'students-' + cls.name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + '.csv';
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', 'attachment; filename="' + (fname || 'joinees.csv') + '"');
+  res.setHeader('Content-Disposition', 'attachment; filename="' + (fname || 'students.csv') + '"');
   res.send(csv);
 });
 

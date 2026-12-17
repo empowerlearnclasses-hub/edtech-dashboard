@@ -1,0 +1,41 @@
+<%- include('partials/header', { title: 'Students', user }) %>
+
+  <div class="page-header">
+    <div>
+      <h1>Students</h1>
+      <p class="subtitle">The Student Master. Add a student once, then add them to any number of classes.</p>
+    </div>
+    <% if (A.canEditStudents(user)) { %><a href="/students/new" class="btn btn-primary">+ Add student</a><% } %>
+  </div>
+
+  <% if (success) { %><div class="alert alert-success"><%= success %></div><% } %>
+
+  <form method="GET" action="/students" style="display:flex; gap:8px; margin-bottom: 14px; max-width: 520px;">
+    <input type="text" name="q" value="<%= q %>" placeholder="Search by name, phone, email or place" style="flex:1;">
+    <button type="submit" class="btn btn-outline">Search</button>
+    <% if (q) { %><a href="/students" class="btn btn-outline">Clear</a><% } %>
+  </form>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Place</th><th>Classes</th><th></th></tr></thead>
+      <tbody>
+        <% if (!students.length) { %>
+          <tr><td colspan="6" style="color:var(--text-muted); text-align:center; padding:24px;">
+            <%= q ? 'No students match your search.' : 'No students yet.' %><% if (!q && A.canEditStudents(user)) { %> Click "+ Add student".<% } %>
+          </td></tr>
+        <% } %>
+        <% students.forEach(s => { %>
+        <tr>
+          <td data-label="Name"><strong><a href="/students/<%= s.id %>"><%= s.name %></a></strong></td>
+          <td data-label="Phone"><%= s.phone || '—' %></td>
+          <td data-label="Email"><%= s.email || '—' %></td>
+          <td data-label="Place"><%= s.place || '—' %></td>
+          <td data-label="Classes"><%= s.class_count %></td>
+          <td><a href="/students/<%= s.id %>" class="btn btn-sm btn-outline">Open</a></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+<%- include('partials/footer') %>

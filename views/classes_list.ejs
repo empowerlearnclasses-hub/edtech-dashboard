@@ -3,7 +3,7 @@
   <div class="page-header">
     <div>
       <h1>Classes</h1>
-      <p class="subtitle">Each class has its own period and its own joinees.</p>
+      <p class="subtitle">Each class has its own period and its own students.</p>
     </div>
     <% if (A.canEditClasses(user)) { %><a href="/classes/new" class="btn btn-primary">+ Add class</a><% } %>
   </div>
@@ -13,7 +13,7 @@
   <div class="table-wrap">
     <table>
       <thead><tr>
-        <th>Class</th><th>Start</th><th>End</th><th>Staff in charge</th><th>Status</th><th>Joinees</th><th></th>
+        <th>Class</th><th>Start</th><th>End</th><th>Staff in charge</th><th>Status</th><th>Students</th><th></th>
       </tr></thead>
       <tbody>
         <% if (!classes.length) { %>
@@ -30,7 +30,7 @@
             <% } else if (c.status === 'Upcoming') { %><span class="badge badge-ochre">Upcoming</span>
             <% } else { %><span class="badge badge-gray">Completed</span><% } %>
           </td>
-          <td data-label="Joinees"><%= A.canViewJoinees(user) ? c.joinee_count : '—' %></td>
+          <td data-label="Students"><%= A.canViewJoinees(user) ? c.joinee_count : '—' %></td>
           <td><a href="/classes/<%= c.id %>" class="btn btn-sm btn-outline">Open</a></td>
         </tr>
         <% }) %>

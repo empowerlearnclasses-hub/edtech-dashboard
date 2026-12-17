@@ -7,7 +7,7 @@ require('dotenv').config();
 
 const { pool, initSchema } = require('./db/database');
 const db = require('./db/database');
-const { requireLogin, canViewClasses } = require('./middleware/auth');
+const { requireLogin, canViewClasses, canViewStudents } = require('./middleware/auth');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -57,6 +57,7 @@ app.use(async (req, res, next) => {
         perm_view_classes: fresh.perm_view_classes, perm_edit_classes: fresh.perm_edit_classes,
         perm_view_joinees: fresh.perm_view_joinees, perm_edit_joinees: fresh.perm_edit_joinees,
         perm_own_classes_only: fresh.perm_own_classes_only, perm_export_joinees: fresh.perm_export_joinees,
+        perm_view_students: fresh.perm_view_students, perm_edit_students: fresh.perm_edit_students,
       });
     }
     res.locals.currentUser = req.session.user || null;
@@ -66,6 +67,7 @@ app.use(async (req, res, next) => {
 
 app.use('/', require('./routes/auth'));
 app.use('/classes', require('./routes/classes'));
+app.use('/students', require('./routes/students'));
 app.use('/staff', require('./routes/staff'));
 app.use('/settings', require('./routes/settings'));
 
@@ -74,6 +76,7 @@ app.use('/settings', require('./routes/settings'));
 app.get('/', requireLogin, (req, res) => {
   const user = req.session.user;
   if (canViewClasses(user)) return res.redirect('/classes');
+  if (canViewStudents(user)) return res.redirect('/students');
   if (user.role === 'admin') return res.redirect('/settings/company');
   res.render('home', { user });
 });

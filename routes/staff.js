@@ -46,12 +46,10 @@ router.post('/', async (req, res) => {
 
   const hash = bcrypt.hashSync(b.password, 10);
   await db.prepare(`
-    INSERT INTO users (username, password, name, role, designation, phone, email, active,
-      perm_view_classes, perm_edit_classes, perm_view_joinees, perm_edit_joinees, perm_own_classes_only, perm_export_joinees)
-    VALUES (?, ?, ?, 'staff', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO users (username, password, name, role, designation, phone, email, active, ${PERM_FIELDS.join(', ')})
+    VALUES (?, ?, ?, 'staff', ?, ?, ?, ?, ${PERM_FIELDS.map(() => '?').join(', ')})
   `).run(member.username, hash, member.name, member.designation || null, member.phone || null, member.email || null, member.active,
-    member.perm_view_classes, member.perm_edit_classes, member.perm_view_joinees, member.perm_edit_joinees,
-    member.perm_own_classes_only, member.perm_export_joinees);
+    ...PERM_FIELDS.map(f => member[f]));
   res.redirect('/staff?ok=' + encodeURIComponent('Staff member added.'));
 });
 
@@ -85,12 +83,10 @@ router.post('/:id', async (req, res) => {
 
   await db.prepare(`
     UPDATE users SET name = ?, username = ?, designation = ?, phone = ?, email = ?, active = ?,
-      perm_view_classes = ?, perm_edit_classes = ?, perm_view_joinees = ?, perm_edit_joinees = ?,
-      perm_own_classes_only = ?, perm_export_joinees = ?
+      ${PERM_FIELDS.map(f => f + ' = ?').join(', ')}
     WHERE id = ?
   `).run(member.name, member.username, member.designation || null, member.phone || null, member.email || null, member.active,
-    member.perm_view_classes, member.perm_edit_classes, member.perm_view_joinees, member.perm_edit_joinees,
-    member.perm_own_classes_only, member.perm_export_joinees, existing.id);
+    ...PERM_FIELDS.map(f => member[f]), existing.id);
   if (b.password) {
     await db.prepare('UPDATE users SET password = ? WHERE id = ?').run(bcrypt.hashSync(b.password, 10), existing.id);
   }

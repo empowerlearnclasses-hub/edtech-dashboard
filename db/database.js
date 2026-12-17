@@ -61,6 +61,8 @@ CREATE TABLE IF NOT EXISTS users (
   perm_edit_joinees INTEGER NOT NULL DEFAULT 0,
   perm_own_classes_only INTEGER NOT NULL DEFAULT 0,
   perm_export_joinees INTEGER NOT NULL DEFAULT 0,
+  perm_view_students INTEGER NOT NULL DEFAULT 0,
+  perm_edit_students INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
@@ -95,20 +97,29 @@ CREATE TABLE IF NOT EXISTS classes (
   created_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE TABLE IF NOT EXISTS joinees (
+CREATE TABLE IF NOT EXISTS students (
   id SERIAL PRIMARY KEY,
-  class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   phone TEXT,
   email TEXT,
   place TEXT,
-  fee_amount NUMERIC NOT NULL DEFAULT 0,
-  paid_status TEXT NOT NULL DEFAULT 'unpaid' CHECK(paid_status IN ('paid','part','unpaid')),
   notes TEXT,
   created_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
-CREATE INDEX IF NOT EXISTS idx_joinees_class ON joinees(class_id);
+CREATE TABLE IF NOT EXISTS class_students (
+  id SERIAL PRIMARY KEY,
+  class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES students(id),
+  fee_amount NUMERIC NOT NULL DEFAULT 0,
+  paid_status TEXT NOT NULL DEFAULT 'unpaid' CHECK(paid_status IN ('paid','part','unpaid')),
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS'),
+  UNIQUE(class_id, student_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_class_students_class ON class_students(class_id);
+CREATE INDEX IF NOT EXISTS idx_class_students_student ON class_students(student_id);
 `;
 
 async function initSchema() {
@@ -124,8 +135,43 @@ async function initSchema() {
       ADD COLUMN IF NOT EXISTS perm_view_joinees INTEGER NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS perm_edit_joinees INTEGER NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS perm_own_classes_only INTEGER NOT NULL DEFAULT 0,
-      ADD COLUMN IF NOT EXISTS perm_export_joinees INTEGER NOT NULL DEFAULT 0
+      ADD COLUMN IF NOT EXISTS perm_export_joinees INTEGER NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS perm_view_students INTEGER NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS perm_edit_students INTEGER NOT NULL DEFAULT 0
   `);
+
+  // Earlier versions kept each class's people in a "joinees" table. Move them into the
+  // Student Master (one student per phone number) and link them to their classes.
+  const { rows: oldJoinees } = await pool.query(`SELECT to_regclass('public.joinees') AS t`);
+  if (oldJoinees[0].t) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query('SELECT * FROM joinees ORDER BY id');
+      const byPhone = {};
+      for (const j of rows) {
+        const phone = (j.phone || '').trim();
+        let sid = phone ? byPhone[phone] : null;
+        if (!sid) {
+          const r = await client.query('INSERT INTO students (name, phone, email, place) VALUES ($1,$2,$3,$4) RETURNING id',
+            [j.name, phone || null, j.email, j.place]);
+          sid = r.rows[0].id;
+          if (phone) byPhone[phone] = sid;
+        }
+        await client.query(`INSERT INTO class_students (class_id, student_id, fee_amount, paid_status, notes)
+          VALUES ($1,$2,$3,$4,$5) ON CONFLICT (class_id, student_id) DO NOTHING`,
+          [j.class_id, sid, j.fee_amount, j.paid_status, j.notes]);
+      }
+      await client.query('DROP TABLE joinees');
+      await client.query('COMMIT');
+      console.log('Moved ' + rows.length + ' joinee(s) into the Student Master.');
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
 
   const { rows: adminRows } = await pool.query(`SELECT id FROM users WHERE role = 'admin' LIMIT 1`);
   if (adminRows.length === 0) {
