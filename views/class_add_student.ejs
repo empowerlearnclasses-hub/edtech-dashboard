@@ -24,16 +24,11 @@
         <div class="sr-sub" id="pickedDetails" style="color:var(--text-muted); font-size:13px; margin-top:2px;"></div>
       </div>
       <div class="form-grid">
-        <div class="form-group">
+        <% if (A.canFees(user)) { %><div class="form-group">
           <label>Fee amount for this class (₹)</label>
           <input type="number" name="fee_amount" min="0" step="0.01" value="0">
-        </div>
-        <div class="form-group">
-          <label>Paid status</label>
-          <select name="paid_status">
-            <option value="unpaid">Unpaid</option><option value="part">Part paid</option><option value="paid">Paid</option>
-          </select>
-        </div>
+          <div class="hint">Payments are recorded later in Fees.</div>
+        </div><% } %>
       </div>
       <div style="margin-top: 14px; display:flex; gap:8px;">
         <button type="submit" class="btn btn-primary">Add to class</button>
@@ -64,18 +59,11 @@
           <label>Place</label>
           <input type="text" name="place" value="<%= newStudent.place %>">
         </div>
-        <div class="form-group">
+        <% if (A.canFees(user)) { %><div class="form-group">
           <label>Fee amount for this class (₹)</label>
           <input type="number" name="fee_amount" min="0" step="0.01" value="<%= newStudent.fee_amount %>">
-        </div>
-        <div class="form-group">
-          <label>Paid status</label>
-          <select name="paid_status">
-            <option value="unpaid" <%= newStudent.paid_status === 'unpaid' ? 'selected' : '' %>>Unpaid</option>
-            <option value="part" <%= newStudent.paid_status === 'part' ? 'selected' : '' %>>Part paid</option>
-            <option value="paid" <%= newStudent.paid_status === 'paid' ? 'selected' : '' %>>Paid</option>
-          </select>
-        </div>
+          <div class="hint">Payments are recorded later in Fees.</div>
+        </div><% } %>
       </div>
       <div style="margin-top: 16px;"><button type="submit" class="btn btn-primary">Create student and add to class</button></div>
     </form>

@@ -3,7 +3,7 @@
   <div class="page-header">
     <div>
       <h1>Edit student in class</h1>
-      <p class="subtitle"><strong><%= enrol.name %></strong> in <strong><%= cls.name %></strong>. Fee and paid status here apply to this class only.</p>
+      <p class="subtitle"><strong><%= enrol.name %></strong> in <strong><%= cls.name %></strong>. Fee and notes here apply to this class only.</p>
     </div>
     <a href="/classes/<%= cls.id %>" class="btn btn-outline">Back to class</a>
   </div>
@@ -13,18 +13,11 @@
   <div class="card card-pad" style="max-width: 560px;">
     <form method="POST" action="/classes/<%= cls.id %>/students/<%= enrol.id %>">
       <div class="form-grid">
-        <div class="form-group">
+        <% if (A.canFees(user)) { %><div class="form-group">
           <label>Fee amount (₹)</label>
           <input type="number" name="fee_amount" min="0" step="0.01" value="<%= enrol.fee_amount %>">
-        </div>
-        <div class="form-group">
-          <label>Paid status</label>
-          <select name="paid_status">
-            <option value="unpaid" <%= enrol.paid_status === 'unpaid' ? 'selected' : '' %>>Unpaid</option>
-            <option value="part" <%= enrol.paid_status === 'part' ? 'selected' : '' %>>Part paid</option>
-            <option value="paid" <%= enrol.paid_status === 'paid' ? 'selected' : '' %>>Paid</option>
-          </select>
-        </div>
+          <div class="hint">Record payments in Fees.</div>
+        </div><% } %>
         <div class="form-group full">
           <label>Notes</label>
           <textarea name="notes"><%= enrol.notes || '' %></textarea>

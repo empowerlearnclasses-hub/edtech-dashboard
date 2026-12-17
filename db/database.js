@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS users (
   perm_export_joinees INTEGER NOT NULL DEFAULT 0,
   perm_view_students INTEGER NOT NULL DEFAULT 0,
   perm_edit_students INTEGER NOT NULL DEFAULT 0,
+  perm_manage_fees INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
@@ -119,6 +120,17 @@ CREATE TABLE IF NOT EXISTS class_students (
   UNIQUE(class_id, student_id)
 );
 
+CREATE TABLE IF NOT EXISTS fee_payments (
+  id SERIAL PRIMARY KEY,
+  class_student_id INTEGER NOT NULL REFERENCES class_students(id) ON DELETE CASCADE,
+  amount NUMERIC NOT NULL CHECK(amount > 0),
+  paid_on TEXT NOT NULL,
+  note TEXT,
+  recorded_by TEXT,
+  created_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
+);
+
+CREATE INDEX IF NOT EXISTS idx_fee_payments_cs ON fee_payments(class_student_id);
 CREATE INDEX IF NOT EXISTS idx_class_students_class ON class_students(class_id);
 CREATE INDEX IF NOT EXISTS idx_class_students_student ON class_students(student_id);
 `;
@@ -138,10 +150,21 @@ async function initSchema() {
       ADD COLUMN IF NOT EXISTS perm_own_classes_only INTEGER NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS perm_export_joinees INTEGER NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS perm_view_students INTEGER NOT NULL DEFAULT 0,
-      ADD COLUMN IF NOT EXISTS perm_edit_students INTEGER NOT NULL DEFAULT 0
+      ADD COLUMN IF NOT EXISTS perm_edit_students INTEGER NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS perm_manage_fees INTEGER NOT NULL DEFAULT 0
   `);
 
   await pool.query(`ALTER TABLE students ADD COLUMN IF NOT EXISTS duplicate_reason TEXT`);
+
+  // One-time: earlier versions only had a Paid / Part / Unpaid label. Turn "Paid" into a payment of
+  // the full fee; the label itself is no longer used (status is worked out from the payments).
+  await pool.query(`
+    INSERT INTO fee_payments (class_student_id, amount, paid_on, note, recorded_by)
+    SELECT cs.id, cs.fee_amount, substr(cs.created_at, 1, 10), 'Carried over from earlier "Paid" status', 'system'
+    FROM class_students cs
+    WHERE cs.paid_status = 'paid' AND cs.fee_amount > 0
+      AND NOT EXISTS (SELECT 1 FROM fee_payments p WHERE p.class_student_id = cs.id)`);
+  await pool.query(`UPDATE class_students SET paid_status = 'unpaid' WHERE paid_status <> 'unpaid'`);
 
   // Earlier versions kept each class's people in a "joinees" table. Move them into the
   // Student Master (one student per phone number) and link them to their classes.

@@ -30,6 +30,7 @@ router.post('/login', async (req, res) => {
     perm_export_joinees: user.perm_export_joinees,
     perm_view_students: user.perm_view_students,
     perm_edit_students: user.perm_edit_students,
+    perm_manage_fees: user.perm_manage_fees,
   };
   res.redirect('/');
 });

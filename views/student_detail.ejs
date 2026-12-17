@@ -24,22 +24,27 @@
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Class</th><th>Start</th><th>End</th><th>Fee</th><th>Paid status</th></tr></thead>
+      <thead><tr><th>Class</th><th>Start</th><th>End</th><% if (A.canFees(user)) { %><th>Fee</th><th>Paid</th><th>Pending</th><th>Status</th><% } %></tr></thead>
       <tbody>
         <% if (!enrolments.length) { %>
-          <tr><td colspan="5" style="color:var(--text-muted); text-align:center; padding:22px;">Not in any class yet. Add them from a class page.</td></tr>
+          <tr><td colspan="6" style="color:var(--text-muted); text-align:center; padding:22px;">Not in any class yet. Add them from a class page.</td></tr>
         <% } %>
         <% enrolments.forEach(e => { %>
         <tr>
           <td data-label="Class"><strong><a href="/classes/<%= e.class_id %>"><%= e.class_name %></a></strong></td>
           <td data-label="Start"><%= e.start_date || '—' %></td>
           <td data-label="End"><%= e.end_date || '—' %></td>
-          <td data-label="Fee">₹<%= Number(e.fee_amount).toLocaleString('en-IN') %></td>
-          <td data-label="Paid status">
-            <% if (e.paid_status === 'paid') { %><span class="badge badge-green">Paid</span>
-            <% } else if (e.paid_status === 'part') { %><span class="badge badge-warn">Part paid</span>
+          <% if (A.canFees(user)) { %>
+          <td data-label="Fee">₹<%= e.fee.fee.toLocaleString('en-IN') %></td>
+          <td data-label="Paid">₹<%= e.fee.paid.toLocaleString('en-IN') %></td>
+          <td data-label="Pending"><strong>₹<%= e.fee.pending.toLocaleString('en-IN') %></strong></td>
+          <td data-label="Status">
+            <% if (e.fee.status === 'paid') { %><span class="badge badge-green">Paid</span>
+            <% } else if (e.fee.status === 'part') { %><span class="badge badge-warn">Part paid</span>
+            <% } else if (e.fee.status === 'nofee') { %><span class="badge badge-gray">No fee set</span>
             <% } else { %><span class="badge badge-red">Unpaid</span><% } %>
           </td>
+          <% } %>
         </tr>
         <% }) %>
       </tbody>

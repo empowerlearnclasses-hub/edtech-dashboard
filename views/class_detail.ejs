@@ -28,7 +28,7 @@
   <div class="page-header" style="margin-top: 8px;">
     <div>
       <h1 style="font-size:17px;">Students (<%= joinees.length %>)</h1>
-      <p class="subtitle">Total fee ₹<%= totalFee.toLocaleString('en-IN') %> · <%= paidCount %> fully paid</p>
+      <p class="subtitle"><% if (A.canFees(user)) { %>Total fee ₹<%= totalFee.toLocaleString('en-IN') %> · Paid ₹<%= totalPaid.toLocaleString('en-IN') %> · Pending ₹<%= Math.max(totalFee - totalPaid, 0).toLocaleString('en-IN') %> · <%= paidCount %> fully paid<% } %></p>
     </div>
     <% if (A.canEditJoinees(user) && A.canViewStudents(user)) { %><a href="/classes/<%= cls.id %>/students/add" class="btn btn-primary">+ Add student</a><% } %>
   </div>
@@ -36,11 +36,11 @@
   <div class="table-wrap">
     <table>
       <thead><tr>
-        <th>#</th><th>Name</th><th>Phone</th><th>Email</th><th>Place</th><th>Fee</th><th>Paid status</th><th>Notes</th><th></th>
+        <th>#</th><th>Name</th><th>Phone</th><th>Email</th><th>Place</th><% if (A.canFees(user)) { %><th>Fee</th><th>Paid</th><th>Pending</th><th>Status</th><% } %><th>Notes</th><th></th>
       </tr></thead>
       <tbody>
         <% if (!joinees.length) { %>
-          <tr><td colspan="9" style="color:var(--text-muted); text-align:center; padding:24px;">No students in this class yet.</td></tr>
+          <tr><td colspan="11" style="color:var(--text-muted); text-align:center; padding:24px;">No students in this class yet.</td></tr>
         <% } %>
         <% joinees.forEach((j, i) => { %>
         <tr>
@@ -49,14 +49,20 @@
           <td data-label="Phone"><%= j.phone || '—' %></td>
           <td data-label="Email"><%= j.email || '—' %></td>
           <td data-label="Place"><%= j.place || '—' %></td>
-          <td data-label="Fee">₹<%= Number(j.fee_amount).toLocaleString('en-IN') %></td>
-          <td data-label="Paid status">
-            <% if (j.paid_status === 'paid') { %><span class="badge badge-green">Paid</span>
-            <% } else if (j.paid_status === 'part') { %><span class="badge badge-warn">Part paid</span>
+          <% if (A.canFees(user)) { %>
+          <td data-label="Fee">₹<%= j.fee.fee.toLocaleString('en-IN') %></td>
+          <td data-label="Paid">₹<%= j.fee.paid.toLocaleString('en-IN') %></td>
+          <td data-label="Pending"><strong>₹<%= j.fee.pending.toLocaleString('en-IN') %></strong></td>
+          <td data-label="Status">
+            <% if (j.fee.status === 'paid') { %><span class="badge badge-green">Paid</span>
+            <% } else if (j.fee.status === 'part') { %><span class="badge badge-warn">Part paid</span>
+            <% } else if (j.fee.status === 'nofee') { %><span class="badge badge-gray">No fee set</span>
             <% } else { %><span class="badge badge-red">Unpaid</span><% } %>
           </td>
+          <% } %>
           <td class="wrap" data-label="Notes"><%= j.notes || '' %></td>
           <td style="white-space:nowrap;">
+            <% if (A.canFees(user)) { %><a href="/fees/<%= j.id %>" class="btn btn-sm btn-primary">Payments</a><% } %>
             <% if (A.canEditJoinees(user)) { %>
               <a href="/classes/<%= cls.id %>/students/<%= j.id %>/edit" class="btn btn-sm btn-outline">Edit</a>
               <form method="POST" action="/classes/<%= cls.id %>/students/<%= j.id %>/delete" style="display:inline;" onsubmit="return confirm('Remove this student from the class? (They stay in the Student Master.)');">

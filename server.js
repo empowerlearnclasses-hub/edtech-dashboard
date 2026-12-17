@@ -57,7 +57,7 @@ app.use(async (req, res, next) => {
         perm_view_classes: fresh.perm_view_classes, perm_edit_classes: fresh.perm_edit_classes,
         perm_view_joinees: fresh.perm_view_joinees, perm_edit_joinees: fresh.perm_edit_joinees,
         perm_own_classes_only: fresh.perm_own_classes_only, perm_export_joinees: fresh.perm_export_joinees,
-        perm_view_students: fresh.perm_view_students, perm_edit_students: fresh.perm_edit_students,
+        perm_view_students: fresh.perm_view_students, perm_edit_students: fresh.perm_edit_students, perm_manage_fees: fresh.perm_manage_fees,
       });
     }
     res.locals.currentUser = req.session.user || null;
@@ -68,6 +68,7 @@ app.use(async (req, res, next) => {
 app.use('/', require('./routes/auth'));
 app.use('/classes', require('./routes/classes'));
 app.use('/students', require('./routes/students'));
+app.use('/fees', require('./routes/fees'));
 app.use('/staff', require('./routes/staff'));
 app.use('/settings', require('./routes/settings'));
 

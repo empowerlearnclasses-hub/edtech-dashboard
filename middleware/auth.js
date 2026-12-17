@@ -10,6 +10,7 @@ const PERM_FIELDS = [
   'perm_export_joinees',
   'perm_view_students',
   'perm_edit_students',
+  'perm_manage_fees',
 ];
 
 function requireLogin(req, res, next) {
@@ -37,6 +38,7 @@ function canEditStudents(u) { return isAdmin(u) || (!!u && !!u.perm_edit_student
 function canViewJoinees(u) { return isAdmin(u) || (!!u && !!(u.perm_view_joinees || u.perm_edit_joinees)); }
 function canEditJoinees(u) { return isAdmin(u) || (!!u && !!u.perm_edit_joinees); }
 function canExportJoinees(u) { return isAdmin(u) || (!!u && !!u.perm_export_joinees); }
+function canFees(u) { return isAdmin(u) || (!!u && !!u.perm_manage_fees); }
 function ownClassesOnly(u) { return !isAdmin(u) && !!u && !!u.perm_own_classes_only; }
 function canSeeClass(u, cls) {
   if (!canViewClasses(u)) return false;
@@ -51,6 +53,7 @@ function guard(check, message) {
     next();
   };
 }
+const requireFees = guard(canFees, 'You do not have permission to view or record fees.');
 const requireViewClasses = guard(canViewClasses, 'You do not have permission to view classes.');
 const requireEditClasses = guard(canEditClasses, 'You do not have permission to create or change classes.');
 const requireViewStudents = guard(canViewStudents, 'You do not have permission to view students.');
@@ -61,6 +64,6 @@ const requireExportJoinees = guard((u) => canExportJoinees(u) && canViewJoinees(
 module.exports = {
   requireLogin, requireAdmin, PERM_FIELDS,
   canViewStudents, canEditStudents, requireViewStudents, requireEditStudents,
-  canViewClasses, canEditClasses, canViewJoinees, canEditJoinees, canExportJoinees, ownClassesOnly, canSeeClass,
+  canViewClasses, canEditClasses, canViewJoinees, canEditJoinees, canExportJoinees, canFees, requireFees, ownClassesOnly, canSeeClass,
   requireViewClasses, requireEditClasses, requireEditJoinees, requireExportJoinees,
 };

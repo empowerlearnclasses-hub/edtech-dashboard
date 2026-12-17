@@ -3,6 +3,7 @@ const router = express.Router();
 const db = require('../db/database');
 const A = require('../middleware/auth');
 const { phoneClash, nameMatches } = require('../utils/studentChecks');
+const { feeInfo } = require('../utils/fees');
 
 router.use(A.requireLogin, A.requireViewStudents);
 
@@ -86,12 +87,14 @@ router.get('/:id', async (req, res) => {
   if (showClasses) {
     const own = A.ownClassesOnly(user);
     enrolments = await db.prepare(`
-      SELECT cs.*, c.name AS class_name, c.start_date, c.end_date, c.staff_id
+      SELECT cs.*, c.name AS class_name, c.start_date, c.end_date, c.staff_id,
+        COALESCE((SELECT SUM(p.amount) FROM fee_payments p WHERE p.class_student_id = cs.id), 0) AS paid
       FROM class_students cs JOIN classes c ON c.id = cs.class_id
       WHERE cs.student_id = ? ${own ? 'AND c.staff_id = ?' : ''}
       ORDER BY c.start_date DESC, c.id DESC
     `).all(...(own ? [student.id, user.id] : [student.id]));
   }
+  enrolments.forEach(e => { e.fee = feeInfo(e.fee_amount, e.paid); });
   const total = await db.prepare('SELECT COUNT(*) AS n FROM class_students WHERE student_id = ?').get(student.id);
   res.render('student_detail', { user, student, enrolments, showClasses, totalClasses: total.n, A, success: req.query.ok || null, error: req.query.err || null });
 });

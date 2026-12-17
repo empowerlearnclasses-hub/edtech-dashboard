@@ -3,6 +3,7 @@ const router = express.Router();
 const db = require('../db/database');
 const A = require('../middleware/auth');
 const { phoneClash, nameMatches } = require('../utils/studentChecks');
+const { feeInfo } = require('../utils/fees');
 
 router.use(A.requireLogin, A.requireViewClasses);
 
@@ -89,14 +90,17 @@ router.get('/:id', async (req, res) => {
   let joinees = [];
   if (A.canViewJoinees(user)) {
     joinees = await db.prepare(`
-      SELECT cs.*, s.name, s.phone, s.email, s.place
+      SELECT cs.*, s.name, s.phone, s.email, s.place,
+        COALESCE((SELECT SUM(p.amount) FROM fee_payments p WHERE p.class_student_id = cs.id), 0) AS paid
       FROM class_students cs JOIN students s ON s.id = cs.student_id
       WHERE cs.class_id = ? ORDER BY cs.id
     `).all(cls.id);
   }
+  joinees.forEach(j => { j.fee = feeInfo(j.fee_amount, j.paid); });
   const totalFee = joinees.reduce((s, j) => s + Number(j.fee_amount || 0), 0);
-  const paidCount = joinees.filter(j => j.paid_status === 'paid').length;
-  res.render('class_detail', { user, cls, joinees, totalFee, paidCount, A, success: req.query.ok || null, error: req.query.err || null });
+  const totalPaid = joinees.reduce((s, j) => s + j.fee.paid, 0);
+  const paidCount = joinees.filter(j => j.fee.status === 'paid').length;
+  res.render('class_detail', { user, cls, joinees, totalFee, totalPaid, paidCount, A, success: req.query.ok || null, error: req.query.err || null });
 });
 
 // ---------- EDIT / DELETE CLASS ----------
@@ -128,11 +132,13 @@ router.post('/:id/delete', A.requireEditClasses, async (req, res) => {
 });
 
 // ---------- STUDENTS INSIDE A CLASS ----------
-function readEnrolBody(b) {
+// Only people with the fee permission can set the fee; for everyone else it is left untouched (0 for new).
+function readEnrolBody(b, user, current) {
   const fee = Number(b.fee_amount);
+  const base = current ? Number(current.fee_amount) || 0 : 0;
   return {
-    fee_amount: isFinite(fee) && fee >= 0 ? fee : 0,
-    paid_status: PAID.includes(b.paid_status) ? b.paid_status : 'unpaid',
+    fee_amount: A.canFees(user) ? (isFinite(fee) && fee >= 0 ? fee : 0) : base,
+    paid_status: 'unpaid',
     notes: (b.notes || '').trim(),
   };
 }
@@ -162,7 +168,7 @@ router.post('/:id/students', requireAddToClass, async (req, res) => {
   if (!student) return res.redirect('/classes/' + cls.id + '/students/add?err=' + encodeURIComponent('Student not found.'));
   const dup = await db.prepare('SELECT 1 FROM class_students WHERE class_id = ? AND student_id = ?').get(cls.id, student.id);
   if (dup) return res.redirect('/classes/' + cls.id + '?err=' + encodeURIComponent('That student is already in this class.'));
-  const e = readEnrolBody(req.body);
+  const e = readEnrolBody(req.body, req.session.user);
   await db.prepare('INSERT INTO class_students (class_id, student_id, fee_amount, paid_status, notes) VALUES (?, ?, ?, ?, ?)')
     .run(cls.id, student.id, e.fee_amount, e.paid_status, e.notes || null);
   if (req.body.add_another) return res.redirect('/classes/' + cls.id + '/students/add');
@@ -176,7 +182,7 @@ router.post('/:id/students/new', requireAddToClass, async (req, res) => {
   if (!A.canEditStudents(user)) {
     return res.status(403).render('error', { message: 'You do not have permission to create new students.', user });
   }
-  const ns = Object.assign({}, readStudentBody(req.body), readEnrolBody(req.body));
+  const ns = Object.assign({}, readStudentBody(req.body), readEnrolBody(req.body, user));
   const view = (extra) => res.render('class_add_student', Object.assign({ user, cls, A, error: null, newStudent: ns, dup: null }, extra));
   if (!ns.name) return view({ error: 'Name is required.' });
 
@@ -209,13 +215,13 @@ async function loadEnrol(req, res, cls) {
 router.get('/:id/students/:eid/edit', A.requireEditJoinees, async (req, res) => {
   const cls = await loadClass(req, res); if (!cls) return;
   const enrol = await loadEnrol(req, res, cls); if (!enrol) return;
-  res.render('class_student_form', { user: req.session.user, cls, enrol, error: null });
+  res.render('class_student_form', { user: req.session.user, cls, enrol, A, error: null });
 });
 
 router.post('/:id/students/:eid', A.requireEditJoinees, async (req, res) => {
   const cls = await loadClass(req, res); if (!cls) return;
   const enrol = await loadEnrol(req, res, cls); if (!enrol) return;
-  const e = readEnrolBody(req.body);
+  const e = readEnrolBody(req.body, req.session.user, enrol);
   await db.prepare('UPDATE class_students SET fee_amount = ?, paid_status = ?, notes = ? WHERE id = ?')
     .run(e.fee_amount, e.paid_status, e.notes || null, enrol.id);
   res.redirect('/classes/' + cls.id + '?ok=' + encodeURIComponent('Updated.'));
@@ -225,6 +231,10 @@ router.post('/:id/students/:eid', A.requireEditJoinees, async (req, res) => {
 router.post('/:id/students/:eid/delete', A.requireEditJoinees, async (req, res) => {
   const cls = await loadClass(req, res); if (!cls) return;
   const enrol = await loadEnrol(req, res, cls); if (!enrol) return;
+  const pay = await db.prepare('SELECT COUNT(*) AS n FROM fee_payments WHERE class_student_id = ?').get(enrol.id);
+  if (pay.n > 0) {
+    return res.redirect('/classes/' + cls.id + '?err=' + encodeURIComponent('This student has fee payments recorded. Delete those payments in Fees first, then remove the student.'));
+  }
   await db.prepare('DELETE FROM class_students WHERE id = ?').run(enrol.id);
   res.redirect('/classes/' + cls.id + '?ok=' + encodeURIComponent('Removed from this class. The student is still in the Student Master.'));
 });
@@ -242,9 +252,14 @@ router.get('/:id/export', A.requireExportJoinees, async (req, res) => {
     SELECT cs.*, s.name, s.phone, s.email, s.place FROM class_students cs JOIN students s ON s.id = cs.student_id
     WHERE cs.class_id = ? ORDER BY cs.id
   `).all(cls.id);
-  const label = { paid: 'Paid', part: 'Part paid', unpaid: 'Unpaid' };
-  const lines = [['No.', 'Name', 'Phone', 'Email', 'Place', 'Fee amount', 'Paid status', 'Notes']];
-  joinees.forEach((j, i) => lines.push([i + 1, j.name, j.phone, j.email, j.place, j.fee_amount, label[j.paid_status], j.notes]));
+  const paidRows = await db.prepare(`SELECT p.class_student_id AS id, SUM(p.amount) AS paid FROM fee_payments p JOIN class_students cs ON cs.id = p.class_student_id WHERE cs.class_id = ? GROUP BY p.class_student_id`).all(cls.id);
+  const paidMap = {}; paidRows.forEach(r => { paidMap[r.id] = Number(r.paid); });
+  const withFees = A.canFees(req.session.user);
+  const lines = [withFees ? ['No.', 'Name', 'Phone', 'Email', 'Place', 'Fee amount', 'Paid', 'Pending', 'Notes'] : ['No.', 'Name', 'Phone', 'Email', 'Place', 'Notes']];
+  joinees.forEach((j, i) => {
+    const f = feeInfo(j.fee_amount, paidMap[j.id] || 0);
+    lines.push(withFees ? [i + 1, j.name, j.phone, j.email, j.place, f.fee, f.paid, f.pending, j.notes] : [i + 1, j.name, j.phone, j.email, j.place, j.notes]);
+  });
   const csv = '\uFEFF' + lines.map(r => r.map(csvCell).join(',')).join('\r\n');
   const fname = 'students-' + cls.name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + '.csv';
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
