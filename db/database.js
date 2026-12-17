@@ -53,9 +53,6 @@ CREATE TABLE IF NOT EXISTS users (
   role TEXT NOT NULL CHECK(role IN ('admin','sales_staff','staff','faculty')),
   active INTEGER NOT NULL DEFAULT 1,
   designation TEXT,
-  perm_view_batches INTEGER NOT NULL DEFAULT 0,
-  perm_edit_batches INTEGER NOT NULL DEFAULT 0,
-  perm_edit_courses INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
 
@@ -78,39 +75,6 @@ CREATE TABLE IF NOT EXISTS company_settings (
   upi_id TEXT,
   updated_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
 );
-
-CREATE TABLE IF NOT EXISTS courses (
-  id SERIAL PRIMARY KEY,
-  name TEXT UNIQUE NOT NULL,
-  created_by INTEGER REFERENCES users(id),
-  created_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
-);
-
-CREATE TABLE IF NOT EXISTS batches (
-  id SERIAL PRIMARY KEY,
-  name TEXT UNIQUE NOT NULL,
-  start_date TEXT,
-  end_date TEXT,
-  faculty_id INTEGER REFERENCES users(id),
-  faculty_name TEXT,
-  notes TEXT,
-  created_by INTEGER REFERENCES users(id),
-  created_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS')
-);
-
-CREATE TABLE IF NOT EXISTS batch_sessions (
-  id SERIAL PRIMARY KEY,
-  batch_id INTEGER NOT NULL REFERENCES batches(id) ON DELETE CASCADE,
-  session_date TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'working' CHECK(status IN ('working','leave','holiday')),
-  zoom_link TEXT,
-  notes TEXT,
-  class_completed INTEGER NOT NULL DEFAULT 0,
-  recording_uploaded INTEGER NOT NULL DEFAULT 0,
-  UNIQUE(batch_id, session_date)
-);
-
-CREATE INDEX IF NOT EXISTS idx_batch_sessions_batch ON batch_sessions(batch_id);
 `;
 
 async function initSchema() {
@@ -120,8 +84,8 @@ async function initSchema() {
   if (adminRows.length === 0) {
     const hash = bcrypt.hashSync('admin123', 10);
     await pool.query(`
-      INSERT INTO users (username, password, name, role, designation, perm_view_batches, perm_edit_batches, perm_edit_courses)
-      VALUES ($1, $2, $3, 'admin', 'Administrator', 1, 1, 1)
+      INSERT INTO users (username, password, name, role, designation)
+      VALUES ($1, $2, $3, 'admin', 'Administrator')
     `, ['admin', hash, 'Administrator']);
     console.log('Seeded default admin user -> username: admin | password: admin123 (please change this after first login)');
   }

@@ -11,12 +11,8 @@
 <div class="navbar">
   <div class="brand"><span class="mark">E</span> Empower Learn</div>
   <nav>
-    <% if (typeof navShowBatches !== 'undefined' && navShowBatches) { %>
-      <a href="/batches" class="<%= typeof active !== 'undefined' && active === 'batches' ? 'active' : '' %>">Batches</a>
-    <% } %>
     <% if (user.role === 'admin') { %>
-      <a href="/users" class="<%= typeof active !== 'undefined' && active === 'users' ? 'active' : '' %>">Staff & Access</a>
-      <a href="/settings/company" class="<%= typeof active !== 'undefined' && active === 'settings' ? 'active' : '' %>">Settings</a>
+      <a href="/settings/company" class="active">Settings</a>
     <% } %>
   </nav>
   <div class="user-area">
